@@ -17,3 +17,7 @@ Desktop.ini
 # Configuraciones locales de editores
 .vscode/
 .idea/
+
+# Datos y bitacoras locales en tiempo de ejecucion
+data/
+logs/

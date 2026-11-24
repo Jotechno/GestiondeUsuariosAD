@@ -5,9 +5,10 @@
 Este proyecto es una Aplicación de Gestión de Usuarios exclusiva para la Mesa de Ayuda (Soporte IT). Características principales:
 
 * **Control de Acceso:** La aplicación debe ser accesible solo por personal autorizado. Al ser un entorno 100% nativo, el servidor se ejecutará bajo el contexto y las credenciales de red del analista de soporte logueado en la máquina del dominio, heredando sus permisos del Directorio Activo (ej. "Admins. del dominio").
-* **Navegación por Módulos:** La interfaz permite alternar armónicamente mediante un selector superior (Segmented Control) entre dos módulos principales:
+* **Navegación por Módulos:** La interfaz permite alternar armónicamente mediante un selector superior (Segmented Control) entre tres módulos principales:
   1. **Desbloqueo / Contraseña (Gestión Individual)**
-  2. **Inhabilitación Masiva (Procesamiento por Lotes CSV / XLSX)**
+  2. **Inhabilitación Masiva (Paz y Salvo / Inmediata por CSV / XLSX)**
+  3. **Vacaciones Programadas (Inhabilitación y Reactivación Automática)**
 * **Módulo 1 - Búsqueda y Acciones 50/50 (Desbloqueo y Cambio de Contraseña):**
   * Un analista autorizado ingresa cualquier usuario de dominio válido sin espacios (`nombre.apellido` o un solo nombre como `usuario`), habilitando dos botones en proporción 50/50:
     * Izquierda: `"Desbloquear Usuario"` (color verde secundario `#208342`).
@@ -33,6 +34,26 @@ Este proyecto es una Aplicación de Gestión de Usuarios exclusiva para la Mesa 
       1. Se inhabilita la cuenta (`Disable-ADAccount`).
       2. Se actualiza la descripción anteponiendo `"(R) "` al inicio (`Set-ADUser -Description`), evitando duplicar el prefijo si ya lo tiene.
       3. Se mueve el objeto en Active Directory (`Move-ADObject`) a la OU de inactivos: `OU=AL_INACTIVOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co`.
+* **Módulo 3 - Vacaciones Programadas (Inhabilitación y Reactivación Automática):**
+  * **Archivo de Entrada (`.csv` o `.xlsx`):**
+    * Admite archivos `.csv` (UTF-8 / Windows-1252) y libros `.xlsx` (leídos nativamente con `ZipArchive` + XML) con columnas `NOMBRE`, `APELLIDO`, `FECHA INICIO DISFRUTE` y `FECHA FIN DISFRUTE` (tolerando espacios, tildes y saltos de línea en encabezados como `"FECHA INICIO\nDISFRUTE"`).
+    * Normaliza fechas en formato latino `d/M/yyyy`, ISO `YYYY-MM-DD` o seriales numéricos de Excel a formato ISO estricto `YYYY-MM-DD`.
+  * **Búsqueda en Cascada en Active Directory (Sin Cédula):**
+    * Busca únicamente sobre cuentas activas (`Enabled -eq $true`) normalizando `Ñ -> N` y diacríticos en 3 niveles: (1) `GivenName` y `Surname` completos; (2) primer nombre + primer apellido (para nombres compuestos); (3) respaldo por `Name` / `DisplayName`.
+  * **Modal de Verificación y Amarre de `SamAccountName` (`POST /api/vacaciones/preview` y `POST /api/vacaciones/schedule`):**
+    * Muestra las coincidencias activas con checkboxes desmarcados por defecto para descartar homónimos y permite ajustar en línea `fechaInicio` y `fechaFin` antes de guardar.
+    * Al confirmar, amarra cada programación al `SamAccountName` exacto en `data/vacaciones.json` (evitando duplicados activos para el mismo usuario y rango) y dispara automáticamente un barrido inmediato para inhabilitar en el acto a quienes ya estén dentro de su rango vigente (`fechaInicio <= Hoy <= fechaFin`).
+  * **Persistencia Local (`data/vacaciones.json`) y Logs (`logs/vacaciones.log`):**
+    * Cada registro almacena: `id`, `samAccountName`, `nombreCompleto`, `fechaInicio` (`YYYY-MM-DD`), `fechaFin` (`YYYY-MM-DD`), `fechaReactivacion` (`fechaFin + 1 día`), `estado` (`Pendiente`, `EnVacaciones`, `Finalizado`, `Cancelado`, `BloqueadoPorRetiro`, `OmitidoPorFechaVencida`) y detalle de última acción.
+  * **Motor de Barrido Diario y Manual (`scripts/Procesar-Vacaciones.ps1` y `POST /api/vacaciones/sync`):**
+    * **Inhabilitar:** Si `estado == Pendiente` y `Hoy >= fechaInicio` y `Hoy <= fechaFin` -> ejecutar `Disable-ADAccount` (sin tocar descripción ni OU) y cambiar estado a `EnVacaciones`.
+    * **Protección de Fechas Vencidas:** Si `estado == Pendiente` y `Hoy > fechaFin` -> NO inhabilitar; marcar como `OmitidoPorFechaVencida` y registrar en el log.
+    * **Reactivar:** Si `estado == EnVacaciones` y `Hoy >= fechaReactivacion` (`Hoy > fechaFin`) -> ejecutar `Enable-ADAccount` y cambiar estado a `Finalizado`.
+    * **Salvaguarda Crítica Anti-Reactivación de Retirados:** Antes de cualquier `Enable-ADAccount` (tanto en barrido automático/manual como al cancelar o recortar vacaciones en curso), consultar Active Directory; si la cuenta fue movida a `OU=AL_INACTIVOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co` o su `Description` inicia con `(R)`, ABORTAR la reactivación, marcar `BloqueadoPorRetiro` y alertar en `logs/vacaciones.log` y en la interfaz web.
+  * **Edición y Cancelación (`POST /api/vacaciones/update` y `POST /api/vacaciones/cancel`):**
+    * Permite modificar fechas o cancelar registros desde la tabla de seguimiento. Si un registro estaba `EnVacaciones` y se cancela o su nueva `fechaFin` ya pasó, reactiva la cuenta inmediatamente en AD previa validación de la salvaguarda anti-retirados.
+  * **Automatización Local (`scripts/Instalar-TareaVacaciones.ps1`):**
+    * Registra una tarea en el Programador de Tareas de Windows a las `00:05`, bajo la sesión del usuario logueado (`Interactive`, sin guardar contraseña), ventana oculta y `StartWhenAvailable` habilitado para recuperar ejecuciones perdidas si el equipo estuvo apagado.
 
 ## Limitaciones y Restricción Estricta de Pruebas
 
@@ -44,8 +65,8 @@ Este proyecto es una Aplicación de Gestión de Usuarios exclusiva para la Mesa 
 
 * **Frontend:** HTML, CSS y Vanilla JavaScript en un solo archivo (`public/index.html`). Usar Tailwind CSS (vía CDN) para una UI limpia y rápida, 100% web (sin `OpenFileDialog` ni `Out-GridView`).
 * **Backend (El Servidor Web):** Script nativo de Windows PowerShell (`scripts/server.ps1`). Utiliza `System.Net.HttpListener` para levantar un servidor web ligero en `http://localhost:8080`.
-* **Base de Datos:** NO se usará base de datos relacional externa. La única fuente de verdad será el Directorio Activo.
-* **Integración AD:** El servicio `scripts/ad-service.ps1` importa el módulo `ActiveDirectory` y ejecuta directamente los cmdlets nativos (`Get-ADUser`, `Unlock-ADAccount`, `Set-ADAccountPassword`, `Set-ADUser`, `Disable-ADAccount` y `Move-ADObject`).
+* **Persistencia:** NO se usará base de datos relacional externa. El Directorio Activo es la fuente de verdad de las cuentas y `data/vacaciones.json` almacena únicamente la agenda local de vacaciones programadas (con bitácora en `logs/vacaciones.log`).
+* **Integración AD:** El servicio `scripts/ad-service.ps1` importa el módulo `ActiveDirectory` y ejecuta directamente los cmdlets nativos (`Get-ADUser`, `Unlock-ADAccount`, `Set-ADAccountPassword`, `Set-ADUser`, `Disable-ADAccount`, `Enable-ADAccount` y `Move-ADObject`).
 * **Autenticación y Seguridad:** El servidor valida la sesión local de Windows del analista contra el grupo autorizado en Active Directory (`Admins. del dominio` / `Domain Admins`).
 
 ## Esquema de Color y Diseño Visual
@@ -75,16 +96,22 @@ Por favor revisa el documento `docs/PLAN.md` antes de continuar.
 
 ```text
 DesbloqueoUsuarios/
-├── AGENTS.md                  # Reglas de negocio, decisiones tecnicas y estandares
-├── README.md                  # Guia rapida de ejecucion y requisitos
-├── Iniciar-App.bat            # Acceso directo para iniciar el servidor y abrir el navegador
+├── AGENTS.md                           # Reglas de negocio, decisiones tecnicas y estandares
+├── README.md                           # Guia rapida de ejecucion y requisitos
+├── Iniciar-App.bat                     # Acceso directo para iniciar el servidor y abrir el navegador
+├── data/
+│   └── vacaciones.json                 # Persistencia local de vacaciones programadas
+├── logs/
+│   └── vacaciones.log                  # Bitacora de barridos diarios y manuales
 ├── docs/
-│   └── PLAN.md                # Plan de ejecucion detallado con criterios de exito
+│   └── PLAN.md                         # Plan de ejecucion detallado con criterios de exito
 ├── public/
-│   └── index.html             # Interfaz de usuario anonima (HTML5, Tailwind CSS CDN y Vanilla JS)
+│   └── index.html                      # Interfaz de usuario anonima (HTML5, Tailwind CSS CDN y Vanilla JS)
 ├── scripts/
-│   ├── server.ps1             # Servidor HTTP nativo con System.Net.HttpListener
-│   └── ad-service.ps1         # Logica de Active Directory (desbloqueo, cambio de clave e inhabilitacion masiva)
+│   ├── server.ps1                      # Servidor HTTP nativo con System.Net.HttpListener
+│   ├── ad-service.ps1                  # Logica AD (desbloqueo, clave, inhabilitacion masiva y vacaciones)
+│   ├── Procesar-Vacaciones.ps1         # Motor diario desacoplado de barrido de vacaciones programadas
+│   └── Instalar-TareaVacaciones.ps1    # Instalador en el Programador de Tareas de Windows (00:05)
 └── tests/
-    └── backend.Tests.ps1      # Pruebas automatizadas de funciones AD y endpoints HTTP
+    └── backend.Tests.ps1               # Pruebas automatizadas de funciones AD y endpoints HTTP
 ```

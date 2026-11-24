@@ -551,6 +551,255 @@ Assert-Condition -TestName "Frontend: Admite archivos .csv y .xlsx (xlsxBase64) 
 Assert-Condition -TestName "Frontend: Incluye Modal de Verificacion Masiva con checkboxes desmarcados por defecto (bulkVerifyModal, selectAllUsersCheckbox, executeBulkBtn)" `
     -Condition ($indexRaw.Contains('id="bulkVerifyModal"') -and $indexRaw.Contains('id="selectAllUsersCheckbox"') -and $indexRaw.Contains('id="bulkUsersTableBody"') -and $indexRaw.Contains('id="executeBulkBtn"') -and $indexRaw.Contains('checkbox.checked = false'))
 
+Assert-Condition -TestName "Frontend: Incluye 3ra pestana Vacaciones Programadas (tabVacationsBtn, viewVacations, syncVacationsBtn, tabla y visor de log)" `
+    -Condition ($indexRaw.Contains('id="tabVacationsBtn"') -and $indexRaw.Contains('id="viewVacations"') -and $indexRaw.Contains('id="vacationFileInput"') -and $indexRaw.Contains('id="syncVacationsBtn"') -and $indexRaw.Contains('id="vacationScheduleTableBody"') -and $indexRaw.Contains('id="vacationLogContent"'))
+
+Assert-Condition -TestName "Frontend: Incluye Modales de Vacaciones Programadas (verificacion con fechas editables, edicion y cancelacion) y rutas /api/vacaciones/*" `
+    -Condition ($indexRaw.Contains('id="vacationVerifyModal"') -and $indexRaw.Contains('id="vacationEditModal"') -and $indexRaw.Contains('id="vacationCancelModal"') -and $indexRaw.Contains('/api/vacaciones/preview') -and $indexRaw.Contains('/api/vacaciones/schedule') -and $indexRaw.Contains('/api/vacaciones/sync') -and $indexRaw.Contains('/api/vacaciones/update') -and $indexRaw.Contains('/api/vacaciones/cancel'))
+
+Write-Host "=== 3.D. Pruebas Unitarias de Vacaciones Programadas (Motor y Estados) ==="
+
+# 3.D.1. Normalizacion estricta de fechas latinas d/M/yyyy, ISO y serial Excel a YYYY-MM-DD
+$dLat1 = ConvertTo-IsoDateString -RawDate '9/11/2026'
+$dLat2 = ConvertTo-IsoDateString -RawDate '1/12/2026'
+$dIso  = ConvertTo-IsoDateString -RawDate '2026-11-24'
+$dXlsx = ConvertTo-IsoDateString -RawDate '46335'
+$dReac = Get-VacationReactivationDate -FechaFinIso '2026-12-01'
+
+Assert-Condition -TestName "Vacaciones Fechas: Convierte '9/11/2026'->'2026-11-09', '1/12/2026'->'2026-12-01', serial Excel '46335'->'2026-11-09' y reactivacion +1 dia" `
+    -Condition ($dLat1 -eq '2026-11-09' -and $dLat2 -eq '2026-12-01' -and $dIso -eq '2026-11-24' -and $dXlsx -eq '2026-11-09' -and $dReac -eq '2026-12-02')
+
+# 3.D.2. Encabezados con saltos de linea ("FECHA INICIO\nDISFRUTE") y busqueda en cascada para nombres compuestos
+$csvVacMultilinea = @"
+IDENTIDAD;NOMBRE;APELLIDO;CARGO;CENTRO COSTO;"FECHA INICIO
+DISFRUTE";"FECHA FIN
+DISFRUTE"
+9999999;HENKIA SEGUNDO;PRUEBAS DOS;ANALISTA;TI;9/11/2026;1/12/2026
+"@
+
+$vacCascadeLevels = @()
+$vacPreviewRes = Invoke-VacationPreview -CsvContent $csvVacMultilinea -SearchUsersCommand {
+    param($nom, $ape, $nivel)
+    $script:vacCascadeLevels += "$nivel|$nom|$ape"
+    # Simular que Nivel1 (nombre compuesto completo) no encuentra, pero Nivel2 (primer nombre + primer apellido) si encuentra
+    if ($nivel -eq 'Nivel2' -and $nom -eq 'HENKIA' -and $ape -eq 'PRUEBAS') {
+        return @(
+            [PSCustomObject]@{
+                SamAccountName    = 'henkia.pruebas'
+                Name              = 'Henkia Pruebas'
+                DisplayName       = 'Henkia Pruebas'
+                GivenName         = 'Henkia'
+                Surname           = 'Pruebas'
+                Enabled           = $true
+                Description       = 'Arus Itagui - Antioquia'
+                DistinguishedName = 'CN=Henkia Pruebas,OU=AL_EXTERNOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co'
+            }
+        )
+    }
+    return @()
+}
+
+Assert-Condition -TestName "Vacaciones Preview: Limpia encabezados multilinea, normaliza fechas latinas y aplica busqueda en cascada (Nivel2 compuesto)" `
+    -Condition ($vacPreviewRes.httpStatus -eq 200 -and $vacPreviewRes.items.Count -eq 1 -and $vacPreviewRes.items[0].fechaInicio -eq '2026-11-09' -and $vacPreviewRes.items[0].fechaFin -eq '2026-12-01' -and $vacPreviewRes.items[0].fechaReactivacion -eq '2026-12-02' -and $vacPreviewRes.items[0].matchLevel -eq 'Nivel2' -and $vacPreviewRes.items[0].candidates[0].samAccountName -eq 'henkia.pruebas')
+
+# 3.D.3. Persistencia JSON, prevencion de duplicados y maquina de estados completa
+$tmpVacDir = Join-Path $env:TEMP ("vacaciones_test_" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -Path $tmpVacDir -ItemType Directory -Force | Out-Null
+$tmpStorePath = Join-Path $tmpVacDir 'vacaciones.json'
+$tmpLogPath = Join-Path $tmpVacDir 'vacaciones.log'
+
+try {
+    # Programar 2 registros: uno vigente y uno con fecha ya vencida
+    $addRes1 = Add-VacationScheduleEntries -StorePath $tmpStorePath -LogPath $tmpLogPath -EntriesToAdd @(
+        [PSCustomObject]@{ samAccountName = 'henkia.pruebas'; nombreCompleto = 'Henkia Pruebas'; fechaInicio = '2026-11-20'; fechaFin = '2026-11-25' },
+        [PSCustomObject]@{ samAccountName = 'henkia.pruebas'; nombreCompleto = 'Henkia Pruebas'; fechaInicio = '2026-10-01'; fechaFin = '2026-10-10' }
+    )
+    # Intentar duplicar exactamente el primero
+    $addDup = Add-VacationScheduleEntries -StorePath $tmpStorePath -LogPath $tmpLogPath -EntriesToAdd @(
+        [PSCustomObject]@{ samAccountName = 'henkia.pruebas'; nombreCompleto = 'Henkia Pruebas'; fechaInicio = '2026-11-20'; fechaFin = '2026-11-25' }
+    )
+
+    Assert-Condition -TestName "Vacaciones Store: Guarda registros en JSON con fechaReactivacion=+1 dia y bloquea duplicados activos" `
+        -Condition ($addRes1.addedCount -eq 2 -and $addRes1.addedEntries[0].fechaReactivacion -eq '2026-11-26' -and $addDup.addedCount -eq 0 -and $addDup.duplicateCount -eq 1)
+
+    # Barrido Dia 2026-11-24: registro vencido (Oct) -> OmitidoPorFechaVencida; registro vigente (20-25 Nov) -> Disable-ADAccount y EnVacaciones
+    $mockDisabledUsers = @()
+    $mockEnabledUsers = @()
+    $syncDay1 = Invoke-VacationScheduleSync `
+        -StorePath $tmpStorePath `
+        -LogPath $tmpLogPath `
+        -ReferenceDate ([DateTime]::ParseExact('2026-11-24', 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)) `
+        -Origin 'TestUnitario' `
+        -GetUserCommand {
+            param($u)
+            return [PSCustomObject]@{
+                SamAccountName    = $u
+                DisplayName       = 'Henkia Pruebas'
+                Enabled           = $true
+                Description       = 'Arus Itagui - Antioquia'
+                DistinguishedName = 'CN=Henkia Pruebas,OU=AL_EXTERNOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co'
+            }
+        } `
+        -DisableAccountCommand { param($u) $script:mockDisabledUsers += $u } `
+        -EnableAccountCommand { param($u) $script:mockEnabledUsers += $u }
+
+    $storeAfterDay1 = Get-VacationScheduleStore -StorePath $tmpStorePath
+    $stVigente = ($storeAfterDay1 | Where-Object { $_.fechaInicio -eq '2026-11-20' }).estado
+    $stVencido = ($storeAfterDay1 | Where-Object { $_.fechaInicio -eq '2026-10-01' }).estado
+
+    Assert-Condition -TestName "Vacaciones Sync (En rango y fecha vencida): Inhabilita vigente (->EnVacaciones) y omite vencido (->OmitidoPorFechaVencida)" `
+        -Condition ($syncDay1.disabledCount -eq 1 -and $syncDay1.skippedExpiredCount -eq 1 -and $stVigente -eq 'EnVacaciones' -and $stVencido -eq 'OmitidoPorFechaVencida' -and $mockDisabledUsers.Count -eq 1 -and $mockEnabledUsers.Count -eq 0)
+
+    # Barrido Dia 2026-11-26 (fechaFin + 1 dia): Reactiva cuenta normal (->Finalizado)
+    $syncDay2 = Invoke-VacationScheduleSync `
+        -StorePath $tmpStorePath `
+        -LogPath $tmpLogPath `
+        -ReferenceDate ([DateTime]::ParseExact('2026-11-26', 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)) `
+        -Origin 'TestUnitario' `
+        -GetUserCommand {
+            param($u)
+            return [PSCustomObject]@{
+                SamAccountName    = $u
+                DisplayName       = 'Henkia Pruebas'
+                Enabled           = $false
+                Description       = 'Arus Itagui - Antioquia'
+                DistinguishedName = 'CN=Henkia Pruebas,OU=AL_EXTERNOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co'
+            }
+        } `
+        -DisableAccountCommand { param($u) } `
+        -EnableAccountCommand { param($u) $script:mockEnabledUsers += $u }
+
+    $storeAfterDay2 = Get-VacationScheduleStore -StorePath $tmpStorePath
+    $stFinalizado = ($storeAfterDay2 | Where-Object { $_.fechaInicio -eq '2026-11-20' }).estado
+
+    Assert-Condition -TestName "Vacaciones Sync (Reactivacion fechaFin + 1 dia): Ejecuta Enable-ADAccount y cambia estado a Finalizado" `
+        -Condition ($syncDay2.enabledCount -eq 1 -and $stFinalizado -eq 'Finalizado' -and $mockEnabledUsers.Count -eq 1)
+
+    # Salvaguarda Critica Anti-Retirados: Probar bloqueo por prefijo '(R)' y bloqueo por OU AL_INACTIVOS
+    $tmpStoreRetiro = Join-Path $tmpVacDir 'vacaciones_retiro.json'
+    Save-VacationScheduleStore -StorePath $tmpStoreRetiro -Entries @(
+        [PSCustomObject]@{ id = 'ret01'; samAccountName = 'henkia.pruebas'; nombreCompleto = 'Henkia Pruebas'; fechaInicio = '2026-11-01'; fechaFin = '2026-11-10'; fechaReactivacion = '2026-11-11'; estado = 'EnVacaciones'; ultimaAccion = 'EnVacaciones'; fechaCreacion = '2026-11-01'; fechaActualizacion = '2026-11-01' },
+        [PSCustomObject]@{ id = 'ret02'; samAccountName = 'henkia.pruebas'; nombreCompleto = 'Henkia Pruebas'; fechaInicio = '2026-11-02'; fechaFin = '2026-11-10'; fechaReactivacion = '2026-11-11'; estado = 'EnVacaciones'; ultimaAccion = 'EnVacaciones'; fechaCreacion = '2026-11-02'; fechaActualizacion = '2026-11-02' }
+    )
+
+    $enableCalledOnRetired = $false
+    $callIdx = 0
+    $syncRetiro = Invoke-VacationScheduleSync `
+        -StorePath $tmpStoreRetiro `
+        -LogPath $tmpLogPath `
+        -ReferenceDate ([DateTime]::ParseExact('2026-11-11', 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)) `
+        -Origin 'TestSalvaguarda' `
+        -GetUserCommand {
+            param($u)
+            $script:callIdx++
+            if ($script:callIdx -eq 1) {
+                # Caso 1: Descripcion inicia con (R)
+                return [PSCustomObject]@{ SamAccountName = $u; DisplayName = 'Henkia Pruebas'; Enabled = $false; Description = '(R) Arus Itagui - Antioquia'; DistinguishedName = 'CN=Henkia Pruebas,OU=AL_EXTERNOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co' }
+            } else {
+                # Caso 2: Cuenta movida a OU AL_INACTIVOS
+                return [PSCustomObject]@{ SamAccountName = $u; DisplayName = 'Henkia Pruebas'; Enabled = $false; Description = 'Arus Itagui - Antioquia'; DistinguishedName = 'CN=Henkia Pruebas,OU=AL_INACTIVOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co' }
+            }
+        } `
+        -DisableAccountCommand { param($u) } `
+        -EnableAccountCommand { param($u) $script:enableCalledOnRetired = $true }
+
+    $storeAfterRetiro = Get-VacationScheduleStore -StorePath $tmpStoreRetiro
+    $allBlocked = (@($storeAfterRetiro | Where-Object { $_.estado -eq 'BloqueadoPorRetiro' }).Count -eq 2)
+
+    Assert-Condition -TestName "Vacaciones Salvaguarda Anti-Retirados: ABORTA Enable-ADAccount si tiene '(R)' o esta en AL_INACTIVOS (->BloqueadoPorRetiro)" `
+        -Condition ((-not $enableCalledOnRetired) -and $syncRetiro.blockedByRetirementCount -eq 2 -and $allBlocked -and $syncRetiro.alerts.Count -eq 2)
+
+    # Cancelacion estando EnVacaciones reactiva inmediatamente la cuenta (si no es retirado)
+    $tmpStoreCancel = Join-Path $tmpVacDir 'vacaciones_cancel.json'
+    Save-VacationScheduleStore -StorePath $tmpStoreCancel -Entries @(
+        [PSCustomObject]@{ id = 'can01'; samAccountName = 'henkia.pruebas'; nombreCompleto = 'Henkia Pruebas'; fechaInicio = '2026-11-20'; fechaFin = '2026-11-30'; fechaReactivacion = '2026-12-01'; estado = 'EnVacaciones'; ultimaAccion = 'EnVacaciones'; fechaCreacion = '2026-11-20'; fechaActualizacion = '2026-11-20' }
+    )
+    $reactivatedOnCancel = $false
+    $cancelRes = Cancel-VacationScheduleEntry `
+        -EntryId 'can01' `
+        -StorePath $tmpStoreCancel `
+        -LogPath $tmpLogPath `
+        -GetUserCommand {
+            param($u)
+            return [PSCustomObject]@{ SamAccountName = $u; DisplayName = 'Henkia Pruebas'; Enabled = $false; Description = 'Arus Itagui - Antioquia'; DistinguishedName = 'CN=Henkia Pruebas,OU=AL_EXTERNOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co' }
+        } `
+        -EnableAccountCommand { param($u) $script:reactivatedOnCancel = ($u -eq 'henkia.pruebas') }
+
+    Assert-Condition -TestName "Vacaciones Cancelar (EnVacaciones): Reactiva cuenta inmediatamente en AD y marca estado Cancelado" `
+        -Condition ($cancelRes.httpStatus -eq 200 -and $cancelRes.code -eq 'VACATION_CANCELLED_REACTIVATED' -and $reactivatedOnCancel -and $cancelRes.entry.estado -eq 'Cancelado')
+
+    # 3.D.4. Controladores API /api/vacaciones/* (HTTP 403 no autorizado, schedule con barrido inmediato, list, update, cancel, sync)
+    $vacForb1 = Invoke-VacationPreviewApiController -SessionInfo $mockUnauthSession -RawBody '{"csvContent":"a"}'
+    $vacForb2 = Invoke-VacationListApiController -SessionInfo $mockUnauthSession -StorePath $tmpStorePath -LogPath $tmpLogPath
+    $vacForb3 = Invoke-VacationScheduleApiController -SessionInfo $mockUnauthSession -RawBody '{"entries":[]}' -StorePath $tmpStorePath -LogPath $tmpLogPath
+    $vacForb4 = Invoke-VacationUpdateApiController -SessionInfo $mockUnauthSession -RawBody '{}' -StorePath $tmpStorePath -LogPath $tmpLogPath
+    $vacForb5 = Invoke-VacationCancelApiController -SessionInfo $mockUnauthSession -RawBody '{}' -StorePath $tmpStorePath -LogPath $tmpLogPath
+    $vacForb6 = Invoke-VacationSyncApiController -SessionInfo $mockUnauthSession -RawBody '{}' -StorePath $tmpStorePath -LogPath $tmpLogPath
+
+    Assert-Condition -TestName "API Vacaciones: Sesion no autorizada retorna HTTP 403 en los 6 controladores" `
+        -Condition ($vacForb1.httpStatus -eq 403 -and $vacForb2.httpStatus -eq 403 -and $vacForb3.httpStatus -eq 403 -and $vacForb4.httpStatus -eq 403 -and $vacForb5.httpStatus -eq 403 -and $vacForb6.httpStatus -eq 403)
+
+    $tmpStoreApi = Join-Path $tmpVacDir 'vacaciones_api.json'
+    $tmpLogApi = Join-Path $tmpVacDir 'vacaciones_api.log'
+    $apiDisabledNow = $false
+    $apiSchedPayload = '{"entries":[{"samAccountName":"henkia.pruebas","nombreCompleto":"Henkia Pruebas","fechaInicio":"2026-11-24","fechaFin":"2026-11-28"}]}'
+    $apiSchedRes = Invoke-VacationScheduleApiController `
+        -SessionInfo $mockAuthSession `
+        -RawBody $apiSchedPayload `
+        -StorePath $tmpStoreApi `
+        -LogPath $tmpLogApi `
+        -ReferenceDate ([DateTime]::ParseExact('2026-11-24', 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)) `
+        -GetUserCommand {
+            param($u)
+            return [PSCustomObject]@{ SamAccountName = $u; DisplayName = 'Henkia Pruebas'; Enabled = $true; Description = 'Arus Itagui - Antioquia'; DistinguishedName = 'CN=Henkia Pruebas,OU=AL_EXTERNOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co' }
+        } `
+        -DisableAccountCommand { param($u) $script:apiDisabledNow = ($u -eq 'henkia.pruebas') } `
+        -EnableAccountCommand { param($u) }
+
+    $apiListRes = Invoke-VacationListApiController -SessionInfo $mockAuthSession -StorePath $tmpStoreApi -LogPath $tmpLogApi
+    $createdId = $apiListRes.body.entries[0].id
+    $serializedListJson = $apiListRes.body | ConvertTo-Json -Depth 8 -Compress
+
+    Assert-Condition -TestName "API Vacaciones Schedule + List: Guarda en JSON, ejecuta barrido inmediato (->EnVacaciones) y serializa JSON limpio" `
+        -Condition ($apiSchedRes.httpStatus -eq 200 -and $apiDisabledNow -and $apiListRes.httpStatus -eq 200 -and $apiListRes.body.entries.Count -eq 1 -and $apiListRes.body.entries[0].estado -eq 'EnVacaciones' -and $apiListRes.body.logLines.Count -ge 1 -and $serializedListJson.Length -lt 10000)
+
+    $apiReactivatedOnEdit = $false
+    $apiUpdateBody = "{`"id`":`"$createdId`",`"fechaInicio`":`"2026-11-20`",`"fechaFin`":`"2026-11-23`"}"
+    $apiUpdateRes = Invoke-VacationUpdateApiController `
+        -SessionInfo $mockAuthSession `
+        -RawBody $apiUpdateBody `
+        -StorePath $tmpStoreApi `
+        -LogPath $tmpLogApi `
+        -ReferenceDate ([DateTime]::ParseExact('2026-11-24', 'yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)) `
+        -GetUserCommand {
+            param($u)
+            return [PSCustomObject]@{ SamAccountName = $u; DisplayName = 'Henkia Pruebas'; Enabled = $false; Description = 'Arus Itagui - Antioquia'; DistinguishedName = 'CN=Henkia Pruebas,OU=AL_EXTERNOS,OU=USUARIOS,OU=E_ALIAR,DC=aliar,DC=com,DC=co' }
+        } `
+        -DisableAccountCommand { param($u) } `
+        -EnableAccountCommand { param($u) $script:apiReactivatedOnEdit = ($u -eq 'henkia.pruebas') }
+
+    Assert-Condition -TestName "API Vacaciones Update: Al recortar fechaFin al pasado estando EnVacaciones, reactiva cuenta en AD y pasa a Finalizado" `
+        -Condition ($apiUpdateRes.httpStatus -eq 200 -and $apiReactivatedOnEdit -and $apiUpdateRes.body.entry.estado -eq 'Finalizado')
+
+    # 3.D.5. Validacion de sintaxis PowerShell de server.ps1, Procesar-Vacaciones.ps1 e Instalar-TareaVacaciones.ps1
+    $syntaxOk = $true
+    foreach ($scriptRel in @('scripts\server.ps1', 'scripts\Procesar-Vacaciones.ps1', 'scripts\Instalar-TareaVacaciones.ps1')) {
+        $fullScr = Join-Path $projectRoot $scriptRel
+        $parseErrors = $null
+        [void][System.Management.Automation.Language.Parser]::ParseFile($fullScr, [ref]$null, [ref]$parseErrors)
+        if ($null -ne $parseErrors -and $parseErrors.Count -gt 0) {
+            $syntaxOk = $false
+        }
+    }
+    $installerRaw = Get-Content -Path (Join-Path $projectRoot 'scripts\Instalar-TareaVacaciones.ps1') -Raw -Encoding UTF8
+    Assert-Condition -TestName "Scripts Vacaciones: Sintaxis valida y configuracion 00:05 + Interactive + StartWhenAvailable + WindowStyle Hidden" `
+        -Condition ($syntaxOk -and $installerRaw.Contains('00:05') -and $installerRaw.Contains('Interactive') -and $installerRaw.Contains('StartWhenAvailable') -and $installerRaw.Contains('-WindowStyle Hidden'))
+} finally {
+    if (Test-Path -Path $tmpVacDir) {
+        Remove-Item -Path $tmpVacDir -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 if ($IncludeLiveHttpTests) {
     Write-Host "=== 4. Pruebas Integrales E2E en Vivo (EXCLUSIVAMENTE cuenta 'henkia.pruebas') ==="
     Initialize-ADModule
@@ -577,18 +826,25 @@ if ($IncludeLiveHttpTests) {
     # Garantizar estado inicial limpio de henkia.pruebas antes de iniciar las pruebas en vivo
     Restore-HenkiaPruebasState
 
+    # Crear store y log temporales para NO contaminar data/vacaciones.json de produccion
+    $liveVacDir = Join-Path $env:TEMP ("vacaciones_live_" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+    New-Item -Path $liveVacDir -ItemType Directory -Force | Out-Null
+    $liveVacStore = Join-Path $liveVacDir 'vacaciones.json'
+    $liveVacLog = Join-Path $liveVacDir 'vacaciones.log'
+
     Add-Type -AssemblyName System.Net.Http
     $httpClient = New-Object System.Net.Http.HttpClient
     $testPort = 8085
-    $proc = Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$serverScriptPath`" -Port $testPort -MaxRequests 8" -NoNewWindow -PassThru
+    $serverArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$serverScriptPath`" -Port $testPort -MaxRequests 15 -VacationsStorePath `"$liveVacStore`" -VacationsLogPath `"$liveVacLog`""
+    $proc = Start-Process powershell.exe -ArgumentList $serverArgs -NoNewWindow -PassThru
     Start-Sleep -Milliseconds 1500
 
     try {
-        # 4.1. GET / (Entrega de Frontend index.html con modulos Individual e Inhabilitacion Masiva)
+        # 4.1. GET / (Entrega de Frontend index.html con los 3 modulos)
         $resIndex = $httpClient.GetAsync("http://localhost:$testPort/").Result
         $htmlContent = $resIndex.Content.ReadAsStringAsync().Result
-        Assert-Condition -TestName "E2E Live: GET / entrega interfaz public/index.html con modulos Individual y Masivo (HTTP 200)" `
-            -Condition ([int]$resIndex.StatusCode -eq 200 -and $htmlContent.Contains('/api/user-status') -and $htmlContent.Contains('/api/masivo/preview') -and $htmlContent.Contains('/api/masivo/execute'))
+        Assert-Condition -TestName "E2E Live: GET / entrega interfaz public/index.html con los 3 modulos (HTTP 200)" `
+            -Condition ([int]$resIndex.StatusCode -eq 200 -and $htmlContent.Contains('/api/user-status') -and $htmlContent.Contains('/api/masivo/preview') -and $htmlContent.Contains('/api/vacaciones/sync'))
 
         # 4.2. GET /api/session
         $resSession = $httpClient.GetAsync("http://localhost:$testPort/api/session").Result
@@ -673,6 +929,95 @@ if ($IncludeLiveHttpTests) {
         Assert-Condition -TestName "E2E Live: POST /api/masivo/execute (Paz y Salvo) inhabilita 'henkia.pruebas', antepone '(R) ' y mueve a AL_INACTIVOS" `
             -Condition ([int]$resPys.StatusCode -eq 200 -and $bodyPys.success -eq $true -and $adAfterPys.Enabled -eq $false -and $adAfterPys.Description -eq "(R) $originalDescription" -and $ouAfterPys -eq $inactiveOU) `
             -FailureMessage "Respuesta Paz y Salvo: $($bodyPys | ConvertTo-Json -Compress) | AD Enabled=$($adAfterPys.Enabled), Desc=$($adAfterPys.Description), OU=$ouAfterPys"
+
+        # Restaurar 'henkia.pruebas' antes de las pruebas en vivo del Modulo 3 (Vacaciones Programadas)
+        Restore-HenkiaPruebasState
+
+        $todayLive = (Get-Date).Date
+        $iniLiveIso = $todayLive.AddDays(-1).ToString('yyyy-MM-dd')
+        $finLiveIso = $todayLive.AddDays(2).ToString('yyyy-MM-dd')
+        $reacLiveIso = $todayLive.AddDays(3).ToString('yyyy-MM-dd')
+        $iniLatin = $todayLive.AddDays(-1).ToString('d/M/yyyy')
+        $finLatin = $todayLive.AddDays(2).ToString('d/M/yyyy')
+
+        # 4.10. POST /api/vacaciones/preview con encabezados multilinea y fechas latinas d/M/yyyy sobre 'henkia.pruebas'
+        $vacPreviewCsv = "IDENTIDAD;NOMBRE;APELLIDO;`"FECHA INICIO`nDISFRUTE`";`"FECHA FIN`nDISFRUTE`"`r`n00000;Henkia;Pruebas;$iniLatin;$finLatin"
+        $vacPrevPayload = @{ csvContent = $vacPreviewCsv } | ConvertTo-Json -Compress
+        $contentVacPrev = New-Object System.Net.Http.StringContent($vacPrevPayload, [System.Text.Encoding]::UTF8, 'application/json')
+        $resVacPrev = $httpClient.PostAsync("http://localhost:$testPort/api/vacaciones/preview", $contentVacPrev).Result
+        $bodyVacPrev = $resVacPrev.Content.ReadAsStringAsync().Result | ConvertFrom-Json
+        $prevItems = @($bodyVacPrev.items)
+        Assert-Condition -TestName "E2E Live: POST /api/vacaciones/preview limpia encabezados multilinea/fechas latinas y localiza 'henkia.pruebas'" `
+            -Condition ([int]$resVacPrev.StatusCode -eq 200 -and $bodyVacPrev.code -eq 'VACATION_PREVIEW_READY' -and $prevItems.Count -eq 1 -and $prevItems[0].fechaInicio -eq $iniLiveIso -and $prevItems[0].fechaFin -eq $finLiveIso -and (@($prevItems[0].candidates)[0].samAccountName -eq 'henkia.pruebas')) `
+            -FailureMessage "Respuesta VacPreview: $($bodyVacPrev | ConvertTo-Json -Compress)"
+
+        # 4.11. POST /api/vacaciones/schedule (rango vigente hoy) -> barrido inmediato inhabilita 'henkia.pruebas' en AD (->EnVacaciones)
+        $schedPayload1 = @{
+            entries = @(
+                @{
+                    samAccountName = 'henkia.pruebas'
+                    nombreCompleto = 'Henkia Pruebas'
+                    fechaInicio    = $iniLiveIso
+                    fechaFin       = $finLiveIso
+                }
+            )
+        } | ConvertTo-Json -Depth 4 -Compress
+        $contentSched1 = New-Object System.Net.Http.StringContent($schedPayload1, [System.Text.Encoding]::UTF8, 'application/json')
+        $resSched1 = $httpClient.PostAsync("http://localhost:$testPort/api/vacaciones/schedule", $contentSched1).Result
+        $bodySched1 = $resSched1.Content.ReadAsStringAsync().Result | ConvertFrom-Json
+        $adAfterVacSched = Get-ADUser -Identity 'henkia.pruebas' -Properties Enabled, Description, DistinguishedName
+        Assert-Condition -TestName "E2E Live: POST /api/vacaciones/schedule inhabilita 'henkia.pruebas' en AD dentro de rango (->EnVacaciones)" `
+            -Condition ([int]$resSched1.StatusCode -eq 200 -and $bodySched1.success -eq $true -and $adAfterVacSched.Enabled -eq $false -and (@($bodySched1.entries)[0].estado -eq 'EnVacaciones')) `
+            -FailureMessage "Respuesta VacSchedule: $($bodySched1 | ConvertTo-Json -Compress) | AD Enabled=$($adAfterVacSched.Enabled)"
+
+        # 4.12. POST /api/vacaciones/sync con fechaReactivacion (fechaFin + 1 dia) -> reactiva 'henkia.pruebas' en AD (->Finalizado)
+        $syncPayloadReac = @{ referenceDate = $reacLiveIso } | ConvertTo-Json -Compress
+        $contentSyncReac = New-Object System.Net.Http.StringContent($syncPayloadReac, [System.Text.Encoding]::UTF8, 'application/json')
+        $resSyncReac = $httpClient.PostAsync("http://localhost:$testPort/api/vacaciones/sync", $contentSyncReac).Result
+        $bodySyncReac = $resSyncReac.Content.ReadAsStringAsync().Result | ConvertFrom-Json
+        $adAfterVacReac = Get-ADUser -Identity 'henkia.pruebas' -Properties Enabled
+        Assert-Condition -TestName "E2E Live: POST /api/vacaciones/sync a fechaFin+1 dia reactiva 'henkia.pruebas' en AD (->Finalizado)" `
+            -Condition ([int]$resSyncReac.StatusCode -eq 200 -and $bodySyncReac.enabledCount -eq 1 -and $adAfterVacReac.Enabled -eq $true -and (@($bodySyncReac.entries)[0].estado -eq 'Finalizado')) `
+            -FailureMessage "Respuesta VacSync Reac: $($bodySyncReac | ConvertTo-Json -Compress) | AD Enabled=$($adAfterVacReac.Enabled)"
+
+        # 4.13. Salvaguarda Critica Anti-Retirados en Vivo: programar vacaciones -> retirar por Paz y Salvo -> intentar reactivar -> ABORTA (BloqueadoPorRetiro)
+        $iniLive2 = $todayLive.ToString('yyyy-MM-dd')
+        $finLive2 = $todayLive.AddDays(1).ToString('yyyy-MM-dd')
+        $reacLive2 = $todayLive.AddDays(2).ToString('yyyy-MM-dd')
+        $schedPayload2 = @{
+            entries = @(
+                @{
+                    samAccountName = 'henkia.pruebas'
+                    nombreCompleto = 'Henkia Pruebas'
+                    fechaInicio    = $iniLive2
+                    fechaFin       = $finLive2
+                }
+            )
+        } | ConvertTo-Json -Depth 4 -Compress
+        $contentSched2 = New-Object System.Net.Http.StringContent($schedPayload2, [System.Text.Encoding]::UTF8, 'application/json')
+        $null = $httpClient.PostAsync("http://localhost:$testPort/api/vacaciones/schedule", $contentSched2).Result
+
+        # Retirar a 'henkia.pruebas' via Paz y Salvo (le pone '(R) ' y mueve a AL_INACTIVOS)
+        $contentPysRet = New-Object System.Net.Http.StringContent($pysPayloadObj, [System.Text.Encoding]::UTF8, 'application/json')
+        $null = $httpClient.PostAsync("http://localhost:$testPort/api/masivo/execute", $contentPysRet).Result
+
+        # Disparar sync en fechaReactivacion: DEBE abortar la reactivacion
+        $syncPayloadBlock = @{ referenceDate = $reacLive2 } | ConvertTo-Json -Compress
+        $contentSyncBlock = New-Object System.Net.Http.StringContent($syncPayloadBlock, [System.Text.Encoding]::UTF8, 'application/json')
+        $resSyncBlock = $httpClient.PostAsync("http://localhost:$testPort/api/vacaciones/sync", $contentSyncBlock).Result
+        $bodySyncBlock = $resSyncBlock.Content.ReadAsStringAsync().Result | ConvertFrom-Json
+        $adAfterBlocked = Get-ADUser -Identity 'henkia.pruebas' -Properties Enabled
+        $blockedCountInEntries = @(@($bodySyncBlock.entries) | Where-Object { $_.estado -eq 'BloqueadoPorRetiro' }).Count
+
+        Assert-Condition -TestName "E2E Live: Salvaguarda Anti-Retirados ABORTA reactivacion de 'henkia.pruebas' retirada con '(R)'/AL_INACTIVOS (->BloqueadoPorRetiro)" `
+            -Condition ([int]$resSyncBlock.StatusCode -eq 200 -and $bodySyncBlock.blockedByRetirementCount -eq 1 -and $bodySyncBlock.enabledCount -eq 0 -and $adAfterBlocked.Enabled -eq $false -and $blockedCountInEntries -eq 1) `
+            -FailureMessage "Respuesta Sync Bloqueo: $($bodySyncBlock | ConvertTo-Json -Compress) | AD Enabled=$($adAfterBlocked.Enabled)"
+
+        # 4.14. GET /api/vacaciones retorna registros, alertas de retiro y log
+        $resVacList = $httpClient.GetAsync("http://localhost:$testPort/api/vacaciones").Result
+        $bodyVacList = $resVacList.Content.ReadAsStringAsync().Result | ConvertFrom-Json
+        Assert-Condition -TestName "E2E Live: GET /api/vacaciones devuelve agenda, alertas de BloqueadoPorRetiro y bitacora (HTTP 200)" `
+            -Condition ([int]$resVacList.StatusCode -eq 200 -and $bodyVacList.success -eq $true -and @($bodyVacList.alerts).Count -ge 1 -and @($bodyVacList.logLines).Count -ge 1)
     } finally {
         Restore-HenkiaPruebasState
         $httpClient.Dispose()
@@ -680,9 +1025,12 @@ if ($IncludeLiveHttpTests) {
         if (-not $proc.HasExited) {
             try { $proc.Kill() } catch {}
         }
+        if (Test-Path -Path $liveVacDir) {
+            Remove-Item -Path $liveVacDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
 
-    # 4.10. Verificar que 'henkia.pruebas' fue restaurada exitosamente a su estado, descripcion y OU originales
+    # 4.15. Verificar que 'henkia.pruebas' fue restaurada exitosamente a su estado, descripcion y OU originales
     $adRestored = Get-ADUser -Identity 'henkia.pruebas' -Properties Enabled, Description, DistinguishedName
     $ouRestored = $adRestored.DistinguishedName -replace '^CN=[^,]+,', ''
     Assert-Condition -TestName "E2E Live: Restauracion post-test devuelve 'henkia.pruebas' a Enabled=True, Descripcion original y OU AL_EXTERNOS" `

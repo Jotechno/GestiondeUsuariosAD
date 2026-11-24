@@ -1,7 +1,9 @@
 param(
     [int]$Port = 8080,
     [int]$MaxRequests = 0,
-    [string[]]$AllowedGroups = @('Admins. del dominio', 'Domain Admins')
+    [string[]]$AllowedGroups = @('Admins. del dominio', 'Domain Admins'),
+    [string]$VacationsStorePath = '',
+    [string]$VacationsLogPath = ''
 )
 
 Set-StrictMode -Version Latest
@@ -28,7 +30,7 @@ function Send-JsonResponse {
         [object]$BodyObject
     )
 
-    $json = $BodyObject | ConvertTo-Json -Depth 6 -Compress
+    $json = $BodyObject | ConvertTo-Json -Depth 8 -Compress
     $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
     $Response.StatusCode = $StatusCode
     $Response.ContentType = 'application/json; charset=utf-8'
@@ -129,6 +131,39 @@ try {
                 $apiResult = Invoke-BulkExecuteApiController -SessionInfo $sessionInfo -RawBody $rawBody
                 $timestamp = (Get-Date).ToString('HH:mm:ss')
                 Write-Host "[$timestamp] POST /api/masivo/execute | Codigo: $($apiResult.body.code) | HTTP $($apiResult.httpStatus)"
+                Send-JsonResponse -Response $response -StatusCode $apiResult.httpStatus -BodyObject $apiResult.body
+            } elseif ($method -eq 'GET' -and $path -eq '/api/vacaciones') {
+                $apiResult = Invoke-VacationListApiController -SessionInfo $sessionInfo -StorePath $VacationsStorePath -LogPath $VacationsLogPath
+                Send-JsonResponse -Response $response -StatusCode $apiResult.httpStatus -BodyObject $apiResult.body
+            } elseif ($method -eq 'POST' -and $path -eq '/api/vacaciones/preview') {
+                $rawBody = Read-RequestBody -Request $request
+                $apiResult = Invoke-VacationPreviewApiController -SessionInfo $sessionInfo -RawBody $rawBody
+                $timestamp = (Get-Date).ToString('HH:mm:ss')
+                Write-Host "[$timestamp] POST /api/vacaciones/preview | Codigo: $($apiResult.body.code) | HTTP $($apiResult.httpStatus)"
+                Send-JsonResponse -Response $response -StatusCode $apiResult.httpStatus -BodyObject $apiResult.body
+            } elseif ($method -eq 'POST' -and $path -eq '/api/vacaciones/schedule') {
+                $rawBody = Read-RequestBody -Request $request
+                $apiResult = Invoke-VacationScheduleApiController -SessionInfo $sessionInfo -RawBody $rawBody -StorePath $VacationsStorePath -LogPath $VacationsLogPath
+                $timestamp = (Get-Date).ToString('HH:mm:ss')
+                Write-Host "[$timestamp] POST /api/vacaciones/schedule | Codigo: $($apiResult.body.code) | HTTP $($apiResult.httpStatus)"
+                Send-JsonResponse -Response $response -StatusCode $apiResult.httpStatus -BodyObject $apiResult.body
+            } elseif ($method -eq 'POST' -and $path -eq '/api/vacaciones/update') {
+                $rawBody = Read-RequestBody -Request $request
+                $apiResult = Invoke-VacationUpdateApiController -SessionInfo $sessionInfo -RawBody $rawBody -StorePath $VacationsStorePath -LogPath $VacationsLogPath
+                $timestamp = (Get-Date).ToString('HH:mm:ss')
+                Write-Host "[$timestamp] POST /api/vacaciones/update | Codigo: $($apiResult.body.code) | HTTP $($apiResult.httpStatus)"
+                Send-JsonResponse -Response $response -StatusCode $apiResult.httpStatus -BodyObject $apiResult.body
+            } elseif ($method -eq 'POST' -and $path -eq '/api/vacaciones/cancel') {
+                $rawBody = Read-RequestBody -Request $request
+                $apiResult = Invoke-VacationCancelApiController -SessionInfo $sessionInfo -RawBody $rawBody -StorePath $VacationsStorePath -LogPath $VacationsLogPath
+                $timestamp = (Get-Date).ToString('HH:mm:ss')
+                Write-Host "[$timestamp] POST /api/vacaciones/cancel | Codigo: $($apiResult.body.code) | HTTP $($apiResult.httpStatus)"
+                Send-JsonResponse -Response $response -StatusCode $apiResult.httpStatus -BodyObject $apiResult.body
+            } elseif ($method -eq 'POST' -and $path -eq '/api/vacaciones/sync') {
+                $rawBody = Read-RequestBody -Request $request
+                $apiResult = Invoke-VacationSyncApiController -SessionInfo $sessionInfo -RawBody $rawBody -StorePath $VacationsStorePath -LogPath $VacationsLogPath
+                $timestamp = (Get-Date).ToString('HH:mm:ss')
+                Write-Host "[$timestamp] POST /api/vacaciones/sync | Codigo: $($apiResult.body.code) | HTTP $($apiResult.httpStatus)"
                 Send-JsonResponse -Response $response -StatusCode $apiResult.httpStatus -BodyObject $apiResult.body
             } elseif ($path -like '/api/*') {
                 if (-not $sessionInfo.authorized) {

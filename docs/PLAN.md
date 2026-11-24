@@ -282,3 +282,118 @@ Permitir cuentas de dominio con o sin punto (`usuario` o `nombre.apellido`) en t
 ### Pruebas y Criterios de Exito
 - **Prueba:** Ejecucion de `tests/backend.Tests.ps1` validando usuarios sin punto, parseo de CSV multicapa con columnas repetidas y parseo nativo de archivos `.xlsx`.
 - **Criterio de exito:** Todas las pruebas automatizadas aprueban sin errores.
+
+---
+---
+
+# Fase 5: Modulo de Vacaciones Programadas (Inhabilitacion y Reactivacion Automatica)
+
+> **Restriccion Estricta de Pruebas:** El motor de produccion (`scripts/ad-service.ps1` y `scripts/Procesar-Vacaciones.ps1`) queda completamente limpio sin bloqueos harcodeados de usuario ni auto-reversion. Para TODAS las pruebas automatizadas en vivo (`tests/backend.Tests.ps1 -IncludeLiveHttpTests`) se utilizara **UNICA Y EXCLUSIVAMENTE** la cuenta `henkia.pruebas`, con restauracion completa en bloque `finally`.
+
+---
+
+## Parte 17: Planificacion y Actualizacion de Documentacion (`AGENTS.md` y `docs/PLAN.md`)
+
+Definir la arquitectura de Vacaciones Programadas con persistencia local (`data/vacaciones.json`), bitacora (`logs/vacaciones.log`), busqueda en cascada en AD, salvaguarda anti-retirados y tarea programada local en Windows.
+
+### Lista de verificacion
+- [x] 17.1. Resolver con el usuario las decisiones de diseno (3 pestanas superiores, barrido inmediato automatico al guardar vacaciones vigentes hoy, reactivacion automatica al cancelar/recortar vacaciones en curso y edicion de fechas en el Modal de Verificacion y en la tabla de seguimiento).
+- [x] 17.2. Actualizar `AGENTS.md` con las reglas de negocio del Modulo 3, estructura de `data/vacaciones.json`, logs y nuevos scripts (`Procesar-Vacaciones.ps1` e `Instalar-TareaVacaciones.ps1`).
+- [x] 17.3. Incorporar la Fase 5 (Partes 17 a 21) con sus criterios de verificacion en `docs/PLAN.md`.
+
+### Pruebas y Criterios de Exito
+- **Prueba:** Revision de `AGENTS.md` y `docs/PLAN.md` por parte del usuario.
+- **Criterio de exito:** El usuario aprueba iniciar la Parte 18.
+
+---
+
+## Parte 18: Motor de Vacaciones Programadas (`scripts/ad-service.ps1`) y Script Diario (`scripts/Procesar-Vacaciones.ps1`)
+
+Implementar la logica pura de parseo de fechas y encabezados multilinea, busqueda en cascada en Active Directory, persistencia en `data/vacaciones.json`, barrido por rangos con salvaguarda anti-retirados y operaciones de edicion/cancelacion.
+
+### Lista de verificacion
+- [x] 18.1. Implementar en `scripts/ad-service.ps1` la normalizacion de encabezados multilinea (ej. `"FECHA INICIO\nDISFRUTE"`, `"FECHA FIN\nDISFRUTE"`) y la funcion `ConvertTo-IsoDateString` para convertir fechas latinas `d/M/yyyy`, ISO `YYYY-MM-DD` y seriales numericos de Excel a `YYYY-MM-DD`, junto con el extractor `Get-VacationRecordsFromMatrix` compatible con `.csv` y `.xlsx`.
+- [x] 18.2. Implementar en `scripts/ad-service.ps1` la busqueda en cascada en Active Directory sobre cuentas activas (`Enabled -eq $true`) en `Invoke-VacationPreview`:
+  - Nivel 1: `GivenName` y `Surname` completos (normalizados sin `Ñ`/tildes y respaldo con grafia original).
+  - Nivel 2: Primer nombre + primer apellido (para nombres/apellidos compuestos).
+  - Nivel 3: Respaldo por `Name` / `DisplayName` / `SamAccountName`.
+  - Retornar por fila todas las coincidencias activas encontradas (`candidates`) para que el analista seleccione y amarre el `SamAccountName` exacto en el Modal de Verificacion.
+- [x] 18.3. Implementar la capa de persistencia local en `data/vacaciones.json` (`Get-VacationScheduleStore`, `Save-VacationScheduleStore`, `Add-VacationScheduleEntries`) con bloqueo seguro de archivo, prevencion de duplicados activos (mismo `samAccountName`, `fechaInicio` y `fechaFin`) y calculo automatico de `fechaReactivacion = fechaFin + 1 dia`.
+- [x] 18.4. Implementar `Invoke-VacationScheduleSync` (motor de barrido diario y manual) y la escritura de bitacora en `logs/vacaciones.log`:
+  - `Pendiente` con `Hoy >= fechaInicio` y `Hoy <= fechaFin`: ejecutar `Disable-ADAccount` (sin modificar descripcion ni OU) -> `EnVacaciones`.
+  - `Pendiente` con `Hoy > fechaFin`: NO inhabilitar -> `OmitidoPorFechaVencida`.
+  - `EnVacaciones` con `Hoy >= fechaReactivacion`: validar primero en AD que NO este en `OU=AL_INACTIVOS,...` ni que su `Description` inicie con `(R)`. Si aplica salvaguarda -> ABORTAR y marcar `BloqueadoPorRetiro`; de lo contrario ejecutar `Enable-ADAccount` -> `Finalizado`.
+- [x] 18.5. Implementar `Update-VacationScheduleEntry` y `Cancel-VacationScheduleEntry` (si el registro estaba en `EnVacaciones` y se cancela o su nueva `fechaFin` ya paso, reactivar la cuenta en AD previa validacion de la salvaguarda anti-retirados).
+- [x] 18.6. Crear el script desacoplado `scripts/Procesar-Vacaciones.ps1` que carga `scripts/ad-service.ps1`, ejecuta `Invoke-VacationScheduleSync` y registra la bitacora en `logs/vacaciones.log` tanto para ejecucion automatica (00:05) como manual.
+
+### Pruebas y Criterios de Exito
+- **Prueba:** Pruebas unitarias de `ConvertTo-IsoDateString`, `Get-VacationRecordsFromMatrix`, busqueda en cascada, persistencia en JSON temporal y maquina de estados (`Pendiente`, `EnVacaciones`, `Finalizado`, `OmitidoPorFechaVencida`, `BloqueadoPorRetiro`, `Cancelado`).
+- **Criterio de exito:** Todas las funciones del motor de vacaciones operan sin errores y cumplen al 100% la salvaguarda anti-retirados.
+
+---
+
+## Parte 19: Endpoints HTTP (`scripts/server.ps1`) e Instalador de Tarea Local (`scripts/Instalar-TareaVacaciones.ps1`)
+
+Exponer los endpoints REST de Vacaciones Programadas en el servidor local y proporcionar el instalador automatizado para el Programador de Tareas de Windows.
+
+### Lista de verificacion
+- [x] 19.1. Implementar los controladores HTTP en `scripts/ad-service.ps1` (validando sesion autorizada `HTTP 403`) y registrar en `scripts/server.ps1` las rutas:
+  - `POST /api/vacaciones/preview`
+  - `POST /api/vacaciones/schedule` (guarda en `data/vacaciones.json` y dispara barrido inmediato para rangos vigentes hoy)
+  - `GET /api/vacaciones` (devuelve registros de `data/vacaciones.json` y ultimas entradas de `logs/vacaciones.log`)
+  - `POST /api/vacaciones/update`
+  - `POST /api/vacaciones/cancel`
+  - `POST /api/vacaciones/sync` (dispara barrido manual desde la web)
+- [x] 19.2. Crear `scripts/Instalar-TareaVacaciones.ps1` para registrar la tarea `GestionUsuarios_VacacionesDiarias` en el Programador de Tareas de Windows:
+  - Disparador diario a las `00:05`.
+  - Ejecucion bajo el usuario logueado (`Interactive`, sin guardar contrasena).
+  - Ventana oculta (`-WindowStyle Hidden`) invocando `scripts/Procesar-Vacaciones.ps1`.
+  - Opcion `StartWhenAvailable` habilitada para recuperar ejecuciones perdidas si el PC estuvo apagado.
+
+### Pruebas y Criterios de Exito
+- **Prueba:** Pruebas unitarias de todos los controladores `/api/vacaciones/*` (incluyendo HTTP 403 no autorizado y HTTP 400 payload invalido) y validacion de sintaxis de `scripts/Instalar-TareaVacaciones.ps1`.
+- **Criterio de exito:** Todos los endpoints responden con JSON estandarizado y el script instalador queda listo para ejecutarse localmente.
+
+---
+
+## Parte 20: Frontend - Pestana de Vacaciones Programadas, Modal de Verificacion y Panel de Seguimiento (`public/index.html`)
+
+Integrar el Modulo 3 en la interfaz web anonima respetando la paleta de colores corporativa y sin emojis.
+
+### Lista de verificacion
+- [x] 20.1. Ampliar el selector superior (`#moduleTabs`) a 3 pestanas:
+  - `Desbloqueo / Contraseña`
+  - `Inhabilitación Masiva`
+  - `Vacaciones Programadas`
+- [x] 20.2. Construir la vista `#viewVacations` en `public/index.html`:
+  - Seccion de carga de archivo `.csv` / `.xlsx` con boton `"Analizar Vacaciones"`.
+  - Tabla de seguimiento de `data/vacaciones.json` con filtro por estado, columnas (`Usuario`, `Nombre`, `Inicio`, `Fin`, `Reactivación`, `Estado`, `Última acción`, `Acciones`), edicion de fechas en modal/fila y boton de cancelacion.
+  - Boton **"Sincronizar ahora"** (barrido manual independiente de la tarea nocturna) y alerta destacada cuando existan cuentas en `BloqueadoPorRetiro`.
+  - Visor colapsable/integrado del ultimo log de ejecucion (`logs/vacaciones.log`).
+- [x] 20.3. Construir el **Modal de Verificacion de Vacaciones** (`#vacationVerifyModal`):
+  - Lista cada fila analizada con checkbox desmarcado por defecto, selector de cuenta AD (`SamAccountName`) cuando existan homonimos/multiples candidatos, y campos `<input type="date">` editables para ajustar `fechaInicio` y `fechaFin` antes de confirmar.
+  - Al confirmar (`POST /api/vacaciones/schedule`), guarda las programaciones, ejecuta el barrido inmediato y actualiza la tabla de seguimiento y el log.
+
+### Pruebas y Criterios de Exito
+- **Prueba:** Pruebas estructurales en `tests/backend.Tests.ps1` verificando las 3 pestanas, controles de carga, modal de verificacion con fechas editables, tabla de seguimiento, boton `"Sincronizar ahora"` y visor de log.
+- **Criterio de exito:** La interfaz alterna limpiamente entre los 3 modulos y mantiene el diseno corporativo anonimo sin emojis.
+
+---
+
+## Parte 21: Pruebas Integrales Unitarias y E2E en Vivo con `henkia.pruebas` (`tests/backend.Tests.ps1`)
+
+Validar de extremo a extremo el modulo de Vacaciones Programadas utilizando exclusivamente `henkia.pruebas` en vivo y actualizando `README.md`.
+
+### Lista de verificacion
+- [x] 21.1. Ampliar `tests/backend.Tests.ps1` (seccion unitaria) validando: encabezados con saltos de linea (`"FECHA INICIO\nDISFRUTE"`), fechas latinas `d/M/yyyy`, busqueda en cascada de nombres compuestos, no duplicacion en JSON, `OmitidoPorFechaVencida`, `BloqueadoPorRetiro` por `(R)` y por `AL_INACTIVOS`, y reactivacion por cancelacion.
+- [x] 21.2. Ampliar `tests/backend.Tests.ps1 -IncludeLiveHttpTests` utilizando **UNICA Y EXCLUSIVAMENTE** `henkia.pruebas` (usando un archivo de datos temporal para no contaminar `data/vacaciones.json` de produccion y restaurando `henkia.pruebas` en bloque `finally`):
+  - Validar `POST /api/vacaciones/preview` con encabezados multilinea y fechas latinas `d/M/yyyy` localizando a `henkia.pruebas`.
+  - Validar inhabilitacion automatica en AD dentro de rango (`Hoy >= fechaInicio` y `Hoy <= fechaFin` -> `Enabled = $false`, estado `EnVacaciones`).
+  - Validar reactivacion automatica en AD cuando `Hoy >= fechaReactivacion` (`fechaFin + 1 dia` -> `Enabled = $true`, estado `Finalizado`).
+  - Validar salvaguarda critica: mover/marcar `henkia.pruebas` con `(R)` y en `AL_INACTIVOS`, disparar sincronizacion de reactivacion y confirmar que **NO** se habilita (`Enabled = $false`) y cambia a `BloqueadoPorRetiro`.
+  - Restaurar `henkia.pruebas` en `finally` a `Enabled = $true`, descripcion `"Arus Itagui - Antioquia"` y OU `AL_EXTERNOS`.
+- [x] 21.3. Actualizar `README.md` con las instrucciones del modulo de Vacaciones Programadas y ejecucion de `scripts/Instalar-TareaVacaciones.ps1`.
+
+### Pruebas y Criterios de Exito
+- **Prueba:** Ejecucion completa de `tests/backend.Tests.ps1 -IncludeLiveHttpTests`.
+- **Criterio de exito:** 100% de las pruebas aprobadas y `henkia.pruebas` restaurada en su estado y OU originales.

@@ -50,7 +50,7 @@
     <main class="flex-1 flex flex-col items-center justify-center px-4 py-10">
         
         <!-- Tarjeta Central -->
-        <section class="w-full max-w-[540px] bg-white rounded-xl shadow-[0_14px_34px_rgba(3,33,71,0.10)] overflow-hidden">
+        <section id="mainCardSection" class="w-full max-w-[640px] bg-white rounded-xl shadow-[0_14px_34px_rgba(3,33,71,0.10)] overflow-hidden transition-all duration-200">
             
             <!-- Linea Superior Acentuada Segmentada -->
             <div class="w-full h-1.5 flex items-center">
@@ -64,7 +64,7 @@
             <!-- Cuerpo de la Tarjeta -->
             <div class="px-6 sm:px-9 pt-7 pb-7 text-center">
 
-                <!-- Selector Superior de Modulo (Segmented Control) -->
+                <!-- Selector Superior de Modulo (Segmented Control de 3 Pestanas) -->
                 <div class="mb-6">
                     <p class="text-[11px] font-semibold uppercase tracking-wider text-brand-muted mb-2">
                         Seleccione la operación que desea realizar
@@ -73,7 +73,7 @@
                         id="moduleTabs"
                         role="tablist"
                         aria-label="Selector de módulo de gestión de usuarios"
-                        class="grid grid-cols-2 p-1 rounded-full bg-gray-100 border border-gray-200"
+                        class="grid grid-cols-1 sm:grid-cols-3 gap-1 p-1 rounded-2xl sm:rounded-full bg-gray-100 border border-gray-200"
                     >
                         <button
                             type="button"
@@ -81,7 +81,7 @@
                             role="tab"
                             aria-selected="true"
                             aria-controls="viewIndividual"
-                            class="h-9 sm:h-10 px-3 rounded-full text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 bg-brand-navy text-white shadow-sm cursor-pointer"
+                            class="h-9 sm:h-10 px-3 rounded-xl sm:rounded-full text-xs font-semibold transition-all flex items-center justify-center gap-1.5 bg-brand-navy text-white shadow-sm cursor-pointer"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
@@ -95,12 +95,26 @@
                             role="tab"
                             aria-selected="false"
                             aria-controls="viewBulk"
-                            class="h-9 sm:h-10 px-3 rounded-full text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-1.5 text-brand-navy hover:bg-gray-200/70 cursor-pointer"
+                            class="h-9 sm:h-10 px-3 rounded-xl sm:rounded-full text-xs font-semibold transition-all flex items-center justify-center gap-1.5 text-brand-navy hover:bg-gray-200/70 cursor-pointer"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
                             </svg>
                             <span>Inhabilitación Masiva</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            id="tabVacationsBtn"
+                            role="tab"
+                            aria-selected="false"
+                            aria-controls="viewVacations"
+                            class="h-9 sm:h-10 px-3 rounded-xl sm:rounded-full text-xs font-semibold transition-all flex items-center justify-center gap-1.5 text-brand-navy hover:bg-gray-200/70 cursor-pointer"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                            </svg>
+                            <span>Vacaciones Programadas</span>
                         </button>
                     </div>
                 </div>
@@ -256,6 +270,152 @@
                     <p class="mt-5 text-xs text-brand-navy font-medium text-center">
                         Las cuentas ya inhabilitadas en el dominio se ignorarán automáticamente.
                     </p>
+                </div>
+
+                <!-- ========================================================= -->
+                <!-- VISTA 3: Vacaciones Programadas (Automatico + Manual)     -->
+                <!-- ========================================================= -->
+                <div id="viewVacations" role="tabpanel" aria-labelledby="tabVacationsBtn" class="hidden text-left">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-gray-200">
+                        <div>
+                            <h1 class="text-xl sm:text-[22px] font-bold text-brand-navy tracking-tight">
+                                Vacaciones Programadas
+                            </h1>
+                            <p class="mt-1 text-xs sm:text-sm text-brand-muted">
+                                Programe la inhabilitación al iniciar disfrute y la reactivación automática un día después del fin (con salvaguarda anti-retirados).
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                                type="button"
+                                id="syncVacationsBtn"
+                                class="h-10 px-4 rounded-full bg-brand-darkGreen hover:bg-brand-darkGreenHover active:scale-[0.99] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                            >
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                                </svg>
+                                <span id="syncVacationsBtnText">Sincronizar ahora</span>
+                            </button>
+                            <button
+                                type="button"
+                                id="refreshVacationsBtn"
+                                class="h-10 px-3.5 rounded-full bg-gray-100 hover:bg-gray-200 text-brand-navy border border-gray-300 text-xs font-semibold transition-colors cursor-pointer"
+                            >
+                                Actualizar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Banner de Alertas Criticas de Retiro (Oculto si no hay BloqueadoPorRetiro) -->
+                    <div id="vacationRetireAlertsBox" class="hidden mt-4 p-3.5 rounded-xl bg-brand-lightGold/50 border border-brand-gold text-brand-navy">
+                        <p class="text-xs font-bold uppercase tracking-wide text-brand-navy">
+                            Alerta de Seguridad: Cuentas bloqueadas por retiro detectado en AD
+                        </p>
+                        <ul id="vacationRetireAlertsList" class="mt-1.5 space-y-1 text-xs text-brand-navy list-disc pl-5">
+                        </ul>
+                    </div>
+
+                    <!-- Carga de Archivo de Vacaciones (.csv o .xlsx) -->
+                    <form id="vacationPreviewForm" class="mt-5 p-4 rounded-xl bg-gray-50 border border-gray-200" novalidate>
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                            <div class="md:col-span-8">
+                                <label for="vacationFileInput" class="block text-xs font-semibold text-brand-navy mb-1.5">
+                                    Cargar archivo de vacaciones (.csv o .xlsx):
+                                </label>
+                                <input
+                                    type="file"
+                                    id="vacationFileInput"
+                                    name="vacationFile"
+                                    accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                                    class="block w-full text-xs text-brand-navy rounded-xl border border-gray-300 bg-white p-1.5 file:mr-3 file:py-1.5 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-navy file:text-white hover:file:bg-brand-darkGreen file:cursor-pointer cursor-pointer focus:outline-none focus:border-brand-green"
+                                />
+                            </div>
+                            <div class="md:col-span-4">
+                                <button
+                                    type="submit"
+                                    id="analyzeVacationFileBtn"
+                                    disabled
+                                    class="w-full h-10 px-4 rounded-full bg-brand-green hover:bg-brand-greenHover active:scale-[0.99] text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                                    </svg>
+                                    <span id="analyzeVacationFileBtnText">Analizar Vacaciones</span>
+                                </button>
+                            </div>
+                        </div>
+                        <p class="mt-2 text-[11px] text-brand-muted">
+                            Columnas requeridas: <span class="font-semibold text-brand-navy">NOMBRE</span>, <span class="font-semibold text-brand-navy">APELLIDO</span>, <span class="font-semibold text-brand-navy">FECHA INICIO DISFRUTE</span> y <span class="font-semibold text-brand-navy">FECHA FIN DISFRUTE</span> (fechas en formato latino d/M/yyyy, ISO o Excel).
+                        </p>
+                    </form>
+
+                    <!-- Tabla de Seguimiento de Programaciones (data/vacaciones.json) -->
+                    <div class="mt-6">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-sm font-bold text-brand-navy">
+                                    Seguimiento de Programaciones
+                                </h2>
+                                <span id="vacationRecordsCount" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand-lime/20 text-brand-darkGreen">
+                                    0 registros
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <label for="vacationStatusFilter" class="text-xs text-brand-muted">Estado:</label>
+                                <select
+                                    id="vacationStatusFilter"
+                                    class="h-8 px-3 rounded-lg border border-gray-300 bg-white text-xs text-brand-navy font-medium focus:outline-none focus:border-brand-green cursor-pointer"
+                                >
+                                    <option value="Todos">Todos</option>
+                                    <option value="Pendiente">Pendiente</option>
+                                    <option value="EnVacaciones">EnVacaciones</option>
+                                    <option value="Finalizado">Finalizado</option>
+                                    <option value="BloqueadoPorRetiro">BloqueadoPorRetiro</option>
+                                    <option value="OmitidoPorFechaVencida">OmitidoPorFechaVencida</option>
+                                    <option value="Cancelado">Cancelado</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="rounded-xl border border-gray-200 overflow-hidden">
+                            <div class="overflow-x-auto max-h-[300px] overflow-y-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead class="bg-brand-navy text-white text-[11px] uppercase tracking-wider sticky top-0 z-10">
+                                        <tr>
+                                            <th scope="col" class="py-2.5 px-3">Usuario</th>
+                                            <th scope="col" class="py-2.5 px-3">Nombre</th>
+                                            <th scope="col" class="py-2.5 px-3">Inicio</th>
+                                            <th scope="col" class="py-2.5 px-3">Fin</th>
+                                            <th scope="col" class="py-2.5 px-3">Reactivación</th>
+                                            <th scope="col" class="py-2.5 px-3">Estado</th>
+                                            <th scope="col" class="py-2.5 px-3">Última acción</th>
+                                            <th scope="col" class="py-2.5 px-3 text-right">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="vacationScheduleTableBody" class="divide-y divide-gray-200 text-xs text-brand-navy bg-white">
+                                        <tr>
+                                            <td colspan="8" class="py-6 text-center text-brand-muted">
+                                                No hay vacaciones programadas registradas todavía.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Visor del Ultimo Log de Ejecucion (logs/vacaciones.log) -->
+                    <div id="vacationLogViewer" class="mt-5 rounded-xl border border-gray-200 bg-gray-50 overflow-hidden">
+                        <div class="px-4 py-2.5 bg-brand-navy/5 border-b border-gray-200 flex items-center justify-between">
+                            <span class="text-xs font-bold text-brand-navy">
+                                Bitácora de Ejecución (logs/vacaciones.log)
+                            </span>
+                            <span class="text-[11px] text-brand-muted">
+                                Barrido nocturno programable (00:05) + barrido manual
+                            </span>
+                        </div>
+                        <pre id="vacationLogContent" class="p-3 text-[11px] font-mono text-brand-navy max-h-40 overflow-y-auto whitespace-pre-wrap leading-relaxed">Sin registros de ejecución aún.</pre>
+                    </div>
                 </div>
 
             </div>
@@ -527,6 +687,240 @@
         </div>
     </div>
 
+    <!-- Modal de Verificacion de Vacaciones Programadas (Amarre de SamAccountName y Fechas) -->
+    <div
+        id="vacationVerifyModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vacationVerifyModalTitle"
+        class="fixed inset-0 z-40 hidden items-center justify-center px-4 py-6 bg-brand-navy/50 backdrop-blur-[2px] transition-opacity"
+    >
+        <div class="w-full max-w-5xl bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="w-full h-1.5 flex items-center shrink-0">
+                <div class="h-full bg-brand-gold flex-1"></div>
+                <div class="w-2 h-full bg-white"></div>
+                <div class="w-6 h-full bg-brand-gold"></div>
+                <div class="w-2 h-full bg-white"></div>
+                <div class="w-16 h-full bg-brand-gold"></div>
+            </div>
+
+            <div class="px-6 pt-5 pb-4 border-b border-gray-200 flex items-start justify-between gap-4 shrink-0">
+                <div>
+                    <h2 id="vacationVerifyModalTitle" class="text-base sm:text-lg font-bold text-brand-navy">
+                        Verificación de Vacaciones Programadas
+                    </h2>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-navy text-white">
+                            Amarre de SamAccountName y Fechas
+                        </span>
+                        <span id="vacModalFoundCount" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-brand-lime/20 text-brand-darkGreen">
+                            0 coincidencias encontradas
+                        </span>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    id="closeVacVerifyModalX"
+                    aria-label="Cerrar verificación de vacaciones"
+                    class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-brand-navy hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="px-6 py-3 bg-gray-50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        id="selectAllVacationsCheckbox"
+                        class="w-4 h-4 rounded border-gray-300 text-brand-green focus:ring-brand-lime accent-[#208342]"
+                    />
+                    <span class="text-xs sm:text-sm font-semibold text-brand-navy">
+                        Seleccionar todos los válidos
+                    </span>
+                </label>
+
+                <span id="selectedVacationsCounter" class="text-xs font-semibold text-brand-navy bg-brand-lightGold/50 border border-brand-gold px-3 py-1 rounded-full">
+                    0 de 0 seleccionados
+                </span>
+            </div>
+
+            <div class="overflow-y-auto overflow-x-auto flex-1 max-h-[360px]">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-brand-navy text-white text-[11px] uppercase tracking-wider sticky top-0 z-10">
+                        <tr>
+                            <th scope="col" class="py-3 px-3 w-12 text-center">Check</th>
+                            <th scope="col" class="py-3 px-3">Colaborador (Archivo)</th>
+                            <th scope="col" class="py-3 px-3">Cuenta AD (SamAccountName)</th>
+                            <th scope="col" class="py-3 px-3">Inicio Disfrute</th>
+                            <th scope="col" class="py-3 px-3">Fin Disfrute</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vacationVerifyTableBody" class="divide-y divide-gray-200 text-xs text-brand-navy bg-white">
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="vacUnmatchedSection" class="hidden px-6 py-3 bg-brand-lightGold/35 border-t border-brand-gold text-left shrink-0">
+                <p id="vacUnmatchedTitle" class="text-xs font-semibold text-brand-navy">
+                    Filas sin coincidencia activa en Active Directory:
+                </p>
+                <p id="vacUnmatchedList" class="mt-1 text-xs text-brand-muted max-h-16 overflow-y-auto">
+                </p>
+            </div>
+
+            <div class="px-6 py-4 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+                <p class="text-xs text-brand-muted text-left">
+                    Verifique homónimos y fechas antes de confirmar. Al programar, se ejecutará un barrido inmediato para rangos vigentes hoy.
+                </p>
+                <div class="flex items-center justify-end gap-3">
+                    <button
+                        type="button"
+                        id="confirmVacationScheduleBtn"
+                        disabled
+                        class="min-w-[165px] h-10 px-5 rounded-full bg-brand-green hover:bg-brand-greenHover text-white text-xs sm:text-sm font-medium transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                    >
+                        <span id="confirmVacationScheduleBtnText">Confirmar y Programar</span>
+                    </button>
+                    <button
+                        type="button"
+                        id="cancelVacVerifyModalBtn"
+                        class="min-w-[115px] h-10 px-5 rounded-full bg-gray-100 hover:bg-gray-200 text-brand-navy border border-gray-300 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                    >
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Edicion de Fechas de Vacaciones -->
+    <div
+        id="vacationEditModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vacationEditModalTitle"
+        class="fixed inset-0 z-40 hidden items-center justify-center px-4 bg-brand-navy/50 backdrop-blur-[2px] transition-opacity"
+    >
+        <div class="w-full max-w-md bg-white rounded-xl shadow-2xl overflow-hidden">
+            <div class="w-full h-1.5 flex items-center">
+                <div class="h-full bg-brand-gold flex-1"></div>
+                <div class="w-2 h-full bg-white"></div>
+                <div class="w-6 h-full bg-brand-gold"></div>
+                <div class="w-2 h-full bg-white"></div>
+                <div class="w-16 h-full bg-brand-gold"></div>
+            </div>
+
+            <div class="px-6 pt-5 pb-3 border-b border-gray-200 flex items-center justify-between">
+                <div>
+                    <h2 id="vacationEditModalTitle" class="text-base font-bold text-brand-navy">
+                        Editar Fechas de Vacaciones
+                    </h2>
+                    <p id="editVacUserBadge" class="mt-0.5 text-xs font-mono text-brand-muted"></p>
+                </div>
+                <button
+                    type="button"
+                    id="closeVacEditModalX"
+                    aria-label="Cerrar edición de fechas"
+                    class="w-8 h-8 rounded-full flex items-center justify-center text-gray-400 hover:text-brand-navy hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <form id="vacationEditForm" class="px-6 py-5 space-y-4 text-left" novalidate>
+                <div>
+                    <label for="editVacInicioInput" class="block text-xs font-semibold text-brand-navy mb-1">
+                        Fecha inicio disfrute:
+                    </label>
+                    <input
+                        type="date"
+                        id="editVacInicioInput"
+                        class="w-full h-10 px-3 rounded-lg border border-gray-300 text-sm text-brand-navy focus:outline-none focus:border-brand-green"
+                    />
+                </div>
+                <div>
+                    <label for="editVacFinInput" class="block text-xs font-semibold text-brand-navy mb-1">
+                        Fecha fin disfrute:
+                    </label>
+                    <input
+                        type="date"
+                        id="editVacFinInput"
+                        class="w-full h-10 px-3 rounded-lg border border-gray-300 text-sm text-brand-navy focus:outline-none focus:border-brand-green"
+                    />
+                </div>
+                <p id="editVacDateHint" class="hidden text-xs text-amber-700 bg-brand-lightGold/40 border border-brand-gold px-3 py-1.5 rounded-md">
+                    La fecha fin no puede ser anterior a la fecha inicio.
+                </p>
+                <p class="text-xs text-brand-muted leading-relaxed">
+                    Si el usuario se encuentra en estado EnVacaciones y la nueva fecha fin ya pasó (o se movió al futuro), la cuenta se reactivará en AD previa validación anti-retirados.
+                </p>
+                <div class="pt-3 border-t border-gray-200 flex items-center justify-end gap-3">
+                    <button
+                        type="submit"
+                        id="saveVacEditBtn"
+                        class="min-w-[130px] h-10 px-5 rounded-full bg-brand-green hover:bg-brand-greenHover text-white text-xs sm:text-sm font-medium transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                    >
+                        Guardar cambios
+                    </button>
+                    <button
+                        type="button"
+                        id="cancelVacEditModalBtn"
+                        class="min-w-[105px] h-10 px-4 rounded-full bg-gray-100 hover:bg-gray-200 text-brand-navy border border-gray-300 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                    >
+                        Cancelar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmacion de Cancelacion de Vacaciones -->
+    <div
+        id="vacationCancelModal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vacationCancelModalTitle"
+        class="fixed inset-0 z-40 hidden items-center justify-center px-4 bg-brand-navy/50 backdrop-blur-[2px] transition-opacity"
+    >
+        <div class="w-full max-w-md bg-white rounded-xl shadow-2xl overflow-hidden">
+            <div class="w-full h-1.5 flex items-center">
+                <div class="h-full bg-brand-gold flex-1"></div>
+                <div class="w-2 h-full bg-white"></div>
+                <div class="w-6 h-full bg-brand-gold"></div>
+                <div class="w-2 h-full bg-white"></div>
+                <div class="w-16 h-full bg-brand-gold"></div>
+            </div>
+            <div class="p-6 text-left">
+                <h2 id="vacationCancelModalTitle" class="text-base font-bold text-brand-navy">
+                    Confirmar Cancelación de Vacaciones
+                </h2>
+                <p id="cancelVacUserBadge" class="mt-1 text-xs font-mono text-brand-muted"></p>
+                <p id="cancelVacDescription" class="mt-3 text-xs sm:text-sm text-brand-navy leading-relaxed"></p>
+                <div class="mt-5 pt-3 border-t border-gray-200 flex items-center justify-end gap-3">
+                    <button
+                        type="button"
+                        id="confirmVacCancelBtn"
+                        class="min-w-[130px] h-10 px-5 rounded-full bg-brand-darkGreen hover:bg-brand-darkGreenHover text-white text-xs sm:text-sm font-medium transition-all disabled:opacity-50 disabled:pointer-events-none cursor-pointer"
+                    >
+                        Confirmar cancelación
+                    </button>
+                    <button
+                        type="button"
+                        id="closeVacCancelModalBtn"
+                        class="min-w-[105px] h-10 px-4 rounded-full bg-gray-100 hover:bg-gray-200 text-brand-navy border border-gray-300 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+                    >
+                        Volver
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal de Notificacion de Resultado -->
     <div
         id="resultModal"
@@ -585,10 +979,59 @@
             'use strict';
 
             // Selector de Modulo (Pestanas)
+            const mainCardSection = document.getElementById('mainCardSection');
             const tabIndividualBtn = document.getElementById('tabIndividualBtn');
             const tabBulkBtn = document.getElementById('tabBulkBtn');
+            const tabVacationsBtn = document.getElementById('tabVacationsBtn');
             const viewIndividual = document.getElementById('viewIndividual');
             const viewBulk = document.getElementById('viewBulk');
+            const viewVacations = document.getElementById('viewVacations');
+
+            // Elementos del Modulo 3 (Vacaciones Programadas)
+            const vacationPreviewForm = document.getElementById('vacationPreviewForm');
+            const vacationFileInput = document.getElementById('vacationFileInput');
+            const analyzeVacationFileBtn = document.getElementById('analyzeVacationFileBtn');
+            const analyzeVacationFileBtnText = document.getElementById('analyzeVacationFileBtnText');
+            const syncVacationsBtn = document.getElementById('syncVacationsBtn');
+            const syncVacationsBtnText = document.getElementById('syncVacationsBtnText');
+            const refreshVacationsBtn = document.getElementById('refreshVacationsBtn');
+            const vacationRetireAlertsBox = document.getElementById('vacationRetireAlertsBox');
+            const vacationRetireAlertsList = document.getElementById('vacationRetireAlertsList');
+            const vacationStatusFilter = document.getElementById('vacationStatusFilter');
+            const vacationRecordsCount = document.getElementById('vacationRecordsCount');
+            const vacationScheduleTableBody = document.getElementById('vacationScheduleTableBody');
+            const vacationLogContent = document.getElementById('vacationLogContent');
+
+            // Elementos del Modal de Verificacion de Vacaciones
+            const vacationVerifyModal = document.getElementById('vacationVerifyModal');
+            const vacModalFoundCount = document.getElementById('vacModalFoundCount');
+            const selectAllVacationsCheckbox = document.getElementById('selectAllVacationsCheckbox');
+            const selectedVacationsCounter = document.getElementById('selectedVacationsCounter');
+            const vacationVerifyTableBody = document.getElementById('vacationVerifyTableBody');
+            const vacUnmatchedSection = document.getElementById('vacUnmatchedSection');
+            const vacUnmatchedTitle = document.getElementById('vacUnmatchedTitle');
+            const vacUnmatchedList = document.getElementById('vacUnmatchedList');
+            const confirmVacationScheduleBtn = document.getElementById('confirmVacationScheduleBtn');
+            const confirmVacationScheduleBtnText = document.getElementById('confirmVacationScheduleBtnText');
+            const cancelVacVerifyModalBtn = document.getElementById('cancelVacVerifyModalBtn');
+            const closeVacVerifyModalX = document.getElementById('closeVacVerifyModalX');
+
+            // Elementos de Modales de Edicion y Cancelacion de Vacaciones
+            const vacationEditModal = document.getElementById('vacationEditModal');
+            const vacationEditForm = document.getElementById('vacationEditForm');
+            const editVacUserBadge = document.getElementById('editVacUserBadge');
+            const editVacInicioInput = document.getElementById('editVacInicioInput');
+            const editVacFinInput = document.getElementById('editVacFinInput');
+            const editVacDateHint = document.getElementById('editVacDateHint');
+            const saveVacEditBtn = document.getElementById('saveVacEditBtn');
+            const cancelVacEditModalBtn = document.getElementById('cancelVacEditModalBtn');
+            const closeVacEditModalX = document.getElementById('closeVacEditModalX');
+
+            const vacationCancelModal = document.getElementById('vacationCancelModal');
+            const cancelVacUserBadge = document.getElementById('cancelVacUserBadge');
+            const cancelVacDescription = document.getElementById('cancelVacDescription');
+            const confirmVacCancelBtn = document.getElementById('confirmVacCancelBtn');
+            const closeVacCancelModalBtn = document.getElementById('closeVacCancelModalBtn');
 
             // Elementos del Modulo 1 (Individual)
             const form = document.getElementById('unlockForm');
@@ -660,8 +1103,16 @@
             let isResetSubmitting = false;
             let isBulkPreviewSubmitting = false;
             let isBulkExecuteSubmitting = false;
+            let isVacationPreviewSubmitting = false;
+            let isVacationScheduleSubmitting = false;
+            let isVacationSyncSubmitting = false;
+            let isVacationEditSubmitting = false;
+            let isVacationCancelSubmitting = false;
             let activeTargetUser = '';
             let activeModuleTab = 'individual';
+            let vacationEntriesCache = [];
+            let activeEditVacationId = '';
+            let activeCancelVacationId = '';
 
             // Patron de validacion: acepta cualquier cuenta de dominio sin espacios (ej. nombre.apellido o usuario)
             const USERNAME_REGEX = /^[a-zA-Z0-9._-]+$/;
@@ -670,33 +1121,46 @@
                 return USERNAME_REGEX.test(value.trim());
             }
 
-            // Cambio armonico entre Pestana 1 (Individual) y Pestana 2 (Masivo)
+            // Cambio armonico entre Pestana 1 (Individual), Pestana 2 (Masivo) y Pestana 3 (Vacaciones Programadas)
             function switchModuleTab(targetTab) {
-                activeModuleTab = targetTab === 'bulk' ? 'bulk' : 'individual';
-                const isIndividual = activeModuleTab === 'individual';
-
-                tabIndividualBtn.setAttribute('aria-selected', isIndividual ? 'true' : 'false');
-                tabBulkBtn.setAttribute('aria-selected', isIndividual ? 'false' : 'true');
+                if (targetTab === 'bulk' || targetTab === 'vacations') {
+                    activeModuleTab = targetTab;
+                } else {
+                    activeModuleTab = 'individual';
+                }
 
                 const activeClasses = ['bg-brand-navy', 'text-white', 'shadow-sm'];
                 const inactiveClasses = ['text-brand-navy', 'hover:bg-gray-200/70'];
 
-                if (isIndividual) {
-                    tabIndividualBtn.classList.add.apply(tabIndividualBtn.classList, activeClasses);
-                    tabIndividualBtn.classList.remove.apply(tabIndividualBtn.classList, inactiveClasses);
-                    tabBulkBtn.classList.remove.apply(tabBulkBtn.classList, activeClasses);
-                    tabBulkBtn.classList.add.apply(tabBulkBtn.classList, inactiveClasses);
+                const tabs = [
+                    { key: 'individual', btn: tabIndividualBtn, view: viewIndividual },
+                    { key: 'bulk', btn: tabBulkBtn, view: viewBulk },
+                    { key: 'vacations', btn: tabVacationsBtn, view: viewVacations }
+                ];
 
-                    viewIndividual.classList.remove('hidden');
-                    viewBulk.classList.add('hidden');
+                tabs.forEach(function (t) {
+                    const isActive = (t.key === activeModuleTab);
+                    t.btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                    if (isActive) {
+                        t.btn.classList.add.apply(t.btn.classList, activeClasses);
+                        t.btn.classList.remove.apply(t.btn.classList, inactiveClasses);
+                        t.view.classList.remove('hidden');
+                    } else {
+                        t.btn.classList.remove.apply(t.btn.classList, activeClasses);
+                        t.btn.classList.add.apply(t.btn.classList, inactiveClasses);
+                        t.view.classList.add('hidden');
+                    }
+                });
+
+                if (activeModuleTab === 'vacations') {
+                    mainCardSection.classList.remove('max-w-[640px]');
+                    mainCardSection.classList.add('max-w-5xl');
+                    if (isSessionAuthorized) {
+                        loadVacationsData();
+                    }
                 } else {
-                    tabBulkBtn.classList.add.apply(tabBulkBtn.classList, activeClasses);
-                    tabBulkBtn.classList.remove.apply(tabBulkBtn.classList, inactiveClasses);
-                    tabIndividualBtn.classList.remove.apply(tabIndividualBtn.classList, activeClasses);
-                    tabIndividualBtn.classList.add.apply(tabIndividualBtn.classList, inactiveClasses);
-
-                    viewBulk.classList.remove('hidden');
-                    viewIndividual.classList.add('hidden');
+                    mainCardSection.classList.remove('max-w-5xl');
+                    mainCardSection.classList.add('max-w-[640px]');
                 }
             }
 
@@ -1008,8 +1472,11 @@
                         usernameInput.disabled = true;
                         bulkProcessSelect.disabled = true;
                         bulkCsvInput.disabled = true;
+                        vacationFileInput.disabled = true;
+                        syncVacationsBtn.disabled = true;
                         updateButtonState();
                         updateAnalyzeButtonState();
+                        updateVacationAnalyzeBtnState();
                     }
                 } catch (_err) {
                     statusDot.classList.remove('bg-brand-lime');
@@ -1025,6 +1492,10 @@
 
             tabBulkBtn.addEventListener('click', function () {
                 switchModuleTab('bulk');
+            });
+
+            tabVacationsBtn.addEventListener('click', function () {
+                switchModuleTab('vacations');
             });
 
             // Eventos del Modulo 2 (Inhabilitacion Masiva)
@@ -1079,6 +1550,12 @@
                         closePasswordModal();
                     } else if (!bulkVerifyModal.classList.contains('hidden') && !isBulkExecuteSubmitting) {
                         closeBulkVerifyModal();
+                    } else if (!vacationVerifyModal.classList.contains('hidden') && !isVacationScheduleSubmitting) {
+                        closeVacationVerifyModal();
+                    } else if (!vacationEditModal.classList.contains('hidden') && !isVacationEditSubmitting) {
+                        closeVacationEditModal();
+                    } else if (!vacationCancelModal.classList.contains('hidden') && !isVacationCancelSubmitting) {
+                        closeVacationCancelModal();
                     }
                 }
             });
@@ -1428,9 +1905,757 @@
                 }
             });
 
+            // =================================================================
+            // Logica Modulo 3: Vacaciones Programadas
+            // =================================================================
+
+            function updateVacationAnalyzeBtnState() {
+                const hasFile = vacationFileInput.files && vacationFileInput.files.length > 0;
+                analyzeVacationFileBtn.disabled = !hasFile || !isSessionAuthorized || isVacationPreviewSubmitting;
+            }
+
+            function setVacationPreviewSubmittingState(submitting) {
+                isVacationPreviewSubmitting = submitting;
+                vacationFileInput.disabled = submitting || !isSessionAuthorized;
+                analyzeVacationFileBtnText.textContent = submitting ? 'Analizando...' : 'Analizar Vacaciones';
+                updateVacationAnalyzeBtnState();
+            }
+
+            function getVacationStatusBadgeClass(estado) {
+                switch (estado) {
+                    case 'Pendiente':
+                        return 'bg-gray-100 text-brand-navy border border-gray-300';
+                    case 'EnVacaciones':
+                        return 'bg-brand-lightGold/70 text-brand-navy border border-brand-gold';
+                    case 'Finalizado':
+                        return 'bg-brand-lime/25 text-brand-darkGreen border border-brand-lime';
+                    case 'BloqueadoPorRetiro':
+                        return 'bg-brand-navy text-brand-gold border border-brand-navy';
+                    case 'OmitidoPorFechaVencida':
+                        return 'bg-gray-200 text-gray-700 border border-gray-300';
+                    case 'Cancelado':
+                        return 'bg-gray-100 text-brand-muted border border-gray-200';
+                    default:
+                        return 'bg-gray-100 text-brand-navy';
+                }
+            }
+
+            function renderVacationRetireAlerts(entries) {
+                const blocked = entries.filter(function (item) {
+                    return item && item.estado === 'BloqueadoPorRetiro';
+                });
+
+                vacationRetireAlertsList.innerHTML = '';
+                if (blocked.length === 0) {
+                    vacationRetireAlertsBox.classList.add('hidden');
+                    return;
+                }
+
+                blocked.forEach(function (item) {
+                    const li = document.createElement('li');
+                    li.textContent = item.samAccountName + ' (' + (item.nombreCompleto || '') + '): ' + (item.ultimaAccion || 'Reactivación abortada por retiro.');
+                    vacationRetireAlertsList.appendChild(li);
+                });
+                vacationRetireAlertsBox.classList.remove('hidden');
+            }
+
+            function renderVacationLog(logLines) {
+                const lines = Array.isArray(logLines) ? logLines : (logLines ? [logLines] : []);
+                if (lines.length === 0) {
+                    vacationLogContent.textContent = 'Sin registros de ejecución aún.';
+                } else {
+                    vacationLogContent.textContent = lines.join('\n');
+                    vacationLogContent.scrollTop = vacationLogContent.scrollHeight;
+                }
+            }
+
+            function renderVacationScheduleTable() {
+                const filterVal = vacationStatusFilter.value;
+                const filtered = vacationEntriesCache.filter(function (entry) {
+                    return filterVal === 'Todos' || entry.estado === filterVal;
+                });
+
+                vacationRecordsCount.textContent = filtered.length + (filtered.length === 1 ? ' registro' : ' registros');
+                vacationScheduleTableBody.innerHTML = '';
+
+                if (filtered.length === 0) {
+                    const emptyTr = document.createElement('tr');
+                    const emptyTd = document.createElement('td');
+                    emptyTd.colSpan = 8;
+                    emptyTd.className = 'py-6 text-center text-brand-muted';
+                    emptyTd.textContent = 'No hay programaciones para el filtro seleccionado.';
+                    emptyTr.appendChild(emptyTd);
+                    vacationScheduleTableBody.appendChild(emptyTr);
+                    return;
+                }
+
+                // Mostrar mas recientes primero
+                const ordered = filtered.slice().reverse();
+
+                ordered.forEach(function (entry) {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-50 transition-colors';
+
+                    const tdUser = document.createElement('td');
+                    tdUser.className = 'py-2.5 px-3 font-mono font-semibold text-brand-navy whitespace-nowrap';
+                    tdUser.textContent = entry.samAccountName || '';
+
+                    const tdName = document.createElement('td');
+                    tdName.className = 'py-2.5 px-3 font-medium';
+                    tdName.textContent = entry.nombreCompleto || '';
+
+                    const tdIni = document.createElement('td');
+                    tdIni.className = 'py-2.5 px-3 font-mono whitespace-nowrap';
+                    tdIni.textContent = entry.fechaInicio || '';
+
+                    const tdFin = document.createElement('td');
+                    tdFin.className = 'py-2.5 px-3 font-mono whitespace-nowrap';
+                    tdFin.textContent = entry.fechaFin || '';
+
+                    const tdReac = document.createElement('td');
+                    tdReac.className = 'py-2.5 px-3 font-mono whitespace-nowrap text-brand-darkGreen font-semibold';
+                    tdReac.textContent = entry.fechaReactivacion || '';
+
+                    const tdStatus = document.createElement('td');
+                    tdStatus.className = 'py-2.5 px-3 whitespace-nowrap';
+                    const badge = document.createElement('span');
+                    badge.className = 'inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ' + getVacationStatusBadgeClass(entry.estado);
+                    badge.textContent = entry.estado || '';
+                    tdStatus.appendChild(badge);
+
+                    const tdActionText = document.createElement('td');
+                    tdActionText.className = 'py-2.5 px-3 text-[11px] text-brand-muted max-w-[220px] truncate';
+                    tdActionText.title = entry.ultimaAccion || '';
+                    tdActionText.textContent = entry.ultimaAccion || '';
+
+                    const tdBtns = document.createElement('td');
+                    tdBtns.className = 'py-2.5 px-3 text-right whitespace-nowrap';
+
+                    const canModify = (entry.estado === 'Pendiente' || entry.estado === 'EnVacaciones' || entry.estado === 'OmitidoPorFechaVencida');
+                    if (canModify) {
+                        const editBtn = document.createElement('button');
+                        editBtn.type = 'button';
+                        editBtn.className = 'px-2.5 py-1 rounded-md bg-gray-100 hover:bg-gray-200 text-brand-navy border border-gray-300 text-[11px] font-semibold mr-1.5 cursor-pointer';
+                        editBtn.textContent = 'Editar';
+                        editBtn.addEventListener('click', function () {
+                            openVacationEditModal(entry);
+                        });
+                        tdBtns.appendChild(editBtn);
+
+                        const cancelBtn = document.createElement('button');
+                        cancelBtn.type = 'button';
+                        cancelBtn.className = 'px-2.5 py-1 rounded-md bg-brand-navy/10 hover:bg-brand-navy hover:text-white text-brand-navy text-[11px] font-semibold transition-colors cursor-pointer';
+                        cancelBtn.textContent = 'Cancelar';
+                        cancelBtn.addEventListener('click', function () {
+                            openVacationCancelModal(entry);
+                        });
+                        tdBtns.appendChild(cancelBtn);
+                    } else {
+                        const dashSpan = document.createElement('span');
+                        dashSpan.className = 'text-[11px] text-brand-muted';
+                        dashSpan.textContent = '-';
+                        tdBtns.appendChild(dashSpan);
+                    }
+
+                    tr.appendChild(tdUser);
+                    tr.appendChild(tdName);
+                    tr.appendChild(tdIni);
+                    tr.appendChild(tdFin);
+                    tr.appendChild(tdReac);
+                    tr.appendChild(tdStatus);
+                    tr.appendChild(tdActionText);
+                    tr.appendChild(tdBtns);
+
+                    vacationScheduleTableBody.appendChild(tr);
+                });
+            }
+
+            async function loadVacationsData() {
+                try {
+                    const response = await fetch('/api/vacaciones', {
+                        method: 'GET',
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    const payload = await response.json();
+                    if (response.ok && payload && payload.success) {
+                        vacationEntriesCache = Array.isArray(payload.entries)
+                            ? payload.entries
+                            : (payload.entries ? [payload.entries] : []);
+                        renderVacationRetireAlerts(vacationEntriesCache);
+                        renderVacationScheduleTable();
+                        renderVacationLog(payload.logLines);
+                    }
+                } catch (_err) {
+                    // Silencioso si el servidor aun no responde
+                }
+            }
+
+            function getVacationVerifyRows() {
+                return Array.prototype.slice.call(
+                    vacationVerifyTableBody.querySelectorAll('tr.vac-verify-row')
+                );
+            }
+
+            function validateVacationVerifyRow(tr) {
+                const iniInput = tr.querySelector('input.vac-ini-input');
+                const finInput = tr.querySelector('input.vac-fin-input');
+                const errEl = tr.querySelector('.vac-row-error');
+                const iniVal = iniInput ? iniInput.value : '';
+                const finVal = finInput ? finInput.value : '';
+                let errorMsg = '';
+
+                if (!iniVal || !finVal) {
+                    errorMsg = 'Complete ambas fechas.';
+                } else if (finVal < iniVal) {
+                    errorMsg = 'Fin anterior a inicio.';
+                }
+
+                if (errEl) {
+                    if (errorMsg) {
+                        errEl.textContent = errorMsg;
+                        errEl.classList.remove('hidden');
+                    } else {
+                        errEl.textContent = '';
+                        errEl.classList.add('hidden');
+                    }
+                }
+
+                return errorMsg === '';
+            }
+
+            function updateVacationVerifySelectionState() {
+                const rows = getVacationVerifyRows();
+                let validSelectedCount = 0;
+                let totalValidRows = 0;
+
+                rows.forEach(function (tr) {
+                    const cb = tr.querySelector('input.vac-row-checkbox');
+                    const isValid = validateVacationVerifyRow(tr);
+                    if (isValid) {
+                        totalValidRows++;
+                    }
+                    if (cb && cb.checked && isValid) {
+                        validSelectedCount++;
+                    }
+                });
+
+                selectedVacationsCounter.textContent = validSelectedCount + ' de ' + rows.length + ' seleccionados';
+                selectAllVacationsCheckbox.checked = totalValidRows > 0 && validSelectedCount === totalValidRows;
+                selectAllVacationsCheckbox.indeterminate = validSelectedCount > 0 && validSelectedCount < totalValidRows;
+                confirmVacationScheduleBtn.disabled = validSelectedCount === 0 || isVacationScheduleSubmitting;
+            }
+
+            function openVacationVerifyModal(previewData) {
+                const items = Array.isArray(previewData.items)
+                    ? previewData.items
+                    : (previewData.items ? [previewData.items] : []);
+                const unmatchedRows = Array.isArray(previewData.unmatchedRows)
+                    ? previewData.unmatchedRows
+                    : (previewData.unmatchedRows ? [previewData.unmatchedRows] : []);
+
+                vacModalFoundCount.textContent = items.length + (items.length === 1 ? ' coincidencia encontrada' : ' coincidencias encontradas');
+                vacationVerifyTableBody.innerHTML = '';
+
+                items.forEach(function (item) {
+                    const candidates = Array.isArray(item.candidates)
+                        ? item.candidates
+                        : (item.candidates ? [item.candidates] : []);
+
+                    const tr = document.createElement('tr');
+                    tr.className = 'vac-verify-row hover:bg-gray-50 transition-colors';
+
+                    // Col 1: Check (desmarcado por defecto)
+                    const tdCheck = document.createElement('td');
+                    tdCheck.className = 'py-2.5 px-3 text-center';
+                    const cb = document.createElement('input');
+                    cb.type = 'checkbox';
+                    cb.checked = false;
+                    cb.className = 'vac-row-checkbox w-4 h-4 rounded border-gray-300 text-brand-green focus:ring-brand-lime accent-[#208342] cursor-pointer';
+                    cb.addEventListener('change', updateVacationVerifySelectionState);
+                    tdCheck.appendChild(cb);
+
+                    // Col 2: Colaborador archivo + Nivel de coincidencia
+                    const tdFile = document.createElement('td');
+                    tdFile.className = 'py-2.5 px-3';
+                    const nameDiv = document.createElement('div');
+                    nameDiv.className = 'font-semibold text-brand-navy';
+                    nameDiv.textContent = ((item.nombreArchivo || '') + ' ' + (item.apellidoArchivo || '')).trim();
+                    const levelSpan = document.createElement('span');
+                    levelSpan.className = 'inline-block mt-0.5 text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-brand-muted';
+                    levelSpan.textContent = 'Búsqueda: ' + (item.matchLevel || 'AD');
+                    tdFile.appendChild(nameDiv);
+                    tdFile.appendChild(levelSpan);
+
+                    // Col 3: Cuenta AD (SamAccountName) - Selector si hay homonimos
+                    const tdAccount = document.createElement('td');
+                    tdAccount.className = 'py-2.5 px-3';
+                    const selectAcc = document.createElement('select');
+                    selectAcc.className = 'vac-account-select w-full h-9 px-2.5 rounded-lg border border-gray-300 bg-white text-xs text-brand-navy font-mono focus:outline-none focus:border-brand-green';
+                    candidates.forEach(function (cand) {
+                        const opt = document.createElement('option');
+                        opt.value = cand.samAccountName || '';
+                        opt.dataset.fullname = cand.nombreCompleto || ((cand.nombre || '') + ' ' + (cand.apellido || '')).trim();
+                        const descSuffix = cand.descripcion ? (' - ' + cand.descripcion) : '';
+                        opt.textContent = (cand.samAccountName || '') + ' (' + opt.dataset.fullname + ')' + descSuffix;
+                        selectAcc.appendChild(opt);
+                    });
+                    tdAccount.appendChild(selectAcc);
+                    if (candidates.length > 1) {
+                        const homonymNote = document.createElement('p');
+                        homonymNote.className = 'mt-1 text-[10px] font-semibold text-amber-700';
+                        homonymNote.textContent = candidates.length + ' posibles cuentas en AD: confirme la correcta.';
+                        tdAccount.appendChild(homonymNote);
+                    }
+
+                    // Col 4: Fecha Inicio editable
+                    const tdIni = document.createElement('td');
+                    tdIni.className = 'py-2.5 px-3';
+                    const iniInput = document.createElement('input');
+                    iniInput.type = 'date';
+                    iniInput.value = item.fechaInicio || '';
+                    iniInput.className = 'vac-ini-input h-9 px-2 rounded-lg border border-gray-300 text-xs text-brand-navy focus:outline-none focus:border-brand-green';
+                    iniInput.addEventListener('input', updateVacationVerifySelectionState);
+                    tdIni.appendChild(iniInput);
+
+                    // Col 5: Fecha Fin editable + aviso de error de fecha
+                    const tdFin = document.createElement('td');
+                    tdFin.className = 'py-2.5 px-3';
+                    const finInput = document.createElement('input');
+                    finInput.type = 'date';
+                    finInput.value = item.fechaFin || '';
+                    finInput.className = 'vac-fin-input h-9 px-2 rounded-lg border border-gray-300 text-xs text-brand-navy focus:outline-none focus:border-brand-green';
+                    finInput.addEventListener('input', updateVacationVerifySelectionState);
+                    const errHint = document.createElement('p');
+                    errHint.className = 'vac-row-error hidden mt-1 text-[10px] font-semibold text-amber-700';
+                    tdFin.appendChild(finInput);
+                    tdFin.appendChild(errHint);
+
+                    tr.appendChild(tdCheck);
+                    tr.appendChild(tdFile);
+                    tr.appendChild(tdAccount);
+                    tr.appendChild(tdIni);
+                    tr.appendChild(tdFin);
+
+                    vacationVerifyTableBody.appendChild(tr);
+                });
+
+                if (unmatchedRows.length > 0) {
+                    vacUnmatchedTitle.textContent = 'Filas sin coincidencia activa en AD (' + unmatchedRows.length + '):';
+                    vacUnmatchedList.textContent = unmatchedRows.join(', ');
+                    vacUnmatchedSection.classList.remove('hidden');
+                } else {
+                    vacUnmatchedList.textContent = '';
+                    vacUnmatchedSection.classList.add('hidden');
+                }
+
+                selectAllVacationsCheckbox.checked = false;
+                selectAllVacationsCheckbox.indeterminate = false;
+                updateVacationVerifySelectionState();
+
+                vacationVerifyModal.classList.remove('hidden');
+                vacationVerifyModal.classList.add('flex');
+            }
+
+            function closeVacationVerifyModal() {
+                vacationVerifyModal.classList.add('hidden');
+                vacationVerifyModal.classList.remove('flex');
+                vacationVerifyTableBody.innerHTML = '';
+                selectAllVacationsCheckbox.checked = false;
+                selectAllVacationsCheckbox.indeterminate = false;
+                updateVacationVerifySelectionState();
+            }
+
+            function setVacationScheduleSubmittingState(submitting) {
+                isVacationScheduleSubmitting = submitting;
+                selectAllVacationsCheckbox.disabled = submitting;
+                cancelVacVerifyModalBtn.disabled = submitting;
+                closeVacVerifyModalX.disabled = submitting;
+                confirmVacationScheduleBtnText.textContent = submitting ? 'Programando...' : 'Confirmar y Programar';
+                updateVacationVerifySelectionState();
+            }
+
+            function openVacationEditModal(entry) {
+                activeEditVacationId = entry.id;
+                editVacUserBadge.textContent = (entry.samAccountName || '') + ' (' + (entry.nombreCompleto || '') + ') - Estado: ' + (entry.estado || '');
+                editVacInicioInput.value = entry.fechaInicio || '';
+                editVacFinInput.value = entry.fechaFin || '';
+                updateEditVacationDateValidation();
+                vacationEditModal.classList.remove('hidden');
+                vacationEditModal.classList.add('flex');
+            }
+
+            function closeVacationEditModal() {
+                vacationEditModal.classList.add('hidden');
+                vacationEditModal.classList.remove('flex');
+                activeEditVacationId = '';
+            }
+
+            function updateEditVacationDateValidation() {
+                const ini = editVacInicioInput.value;
+                const fin = editVacFinInput.value;
+                const invalid = !ini || !fin || fin < ini;
+                if (ini && fin && fin < ini) {
+                    editVacDateHint.classList.remove('hidden');
+                } else {
+                    editVacDateHint.classList.add('hidden');
+                }
+                saveVacEditBtn.disabled = invalid || isVacationEditSubmitting;
+            }
+
+            function openVacationCancelModal(entry) {
+                activeCancelVacationId = entry.id;
+                cancelVacUserBadge.textContent = (entry.samAccountName || '') + ' (' + (entry.nombreCompleto || '') + ')';
+                if (entry.estado === 'EnVacaciones') {
+                    cancelVacDescription.textContent = 'Este colaborador se encuentra actualmente EnVacaciones (cuenta inhabilitada). Al confirmar, se cancelará el registro y se reactivará la cuenta inmediatamente en Active Directory (previa verificación de que no esté retirado).';
+                } else {
+                    cancelVacDescription.textContent = 'Al confirmar, se cancelará esta programación de vacaciones (' + entry.fechaInicio + ' al ' + entry.fechaFin + ') sin realizar cambios en Active Directory.';
+                }
+                vacationCancelModal.classList.remove('hidden');
+                vacationCancelModal.classList.add('flex');
+            }
+
+            function closeVacationCancelModal() {
+                vacationCancelModal.classList.add('hidden');
+                vacationCancelModal.classList.remove('flex');
+                activeCancelVacationId = '';
+            }
+
+            vacationFileInput.addEventListener('change', updateVacationAnalyzeBtnState);
+            vacationStatusFilter.addEventListener('change', renderVacationScheduleTable);
+            refreshVacationsBtn.addEventListener('click', loadVacationsData);
+
+            selectAllVacationsCheckbox.addEventListener('change', function () {
+                const checkedTarget = selectAllVacationsCheckbox.checked;
+                getVacationVerifyRows().forEach(function (tr) {
+                    const cb = tr.querySelector('input.vac-row-checkbox');
+                    if (cb && !cb.disabled && validateVacationVerifyRow(tr)) {
+                        cb.checked = checkedTarget;
+                    }
+                });
+                updateVacationVerifySelectionState();
+            });
+
+            cancelVacVerifyModalBtn.addEventListener('click', closeVacationVerifyModal);
+            closeVacVerifyModalX.addEventListener('click', closeVacationVerifyModal);
+            vacationVerifyModal.addEventListener('click', function (event) {
+                if (event.target === vacationVerifyModal && !isVacationScheduleSubmitting) {
+                    closeVacationVerifyModal();
+                }
+            });
+
+            editVacInicioInput.addEventListener('input', updateEditVacationDateValidation);
+            editVacFinInput.addEventListener('input', updateEditVacationDateValidation);
+            cancelVacEditModalBtn.addEventListener('click', closeVacationEditModal);
+            closeVacEditModalX.addEventListener('click', closeVacationEditModal);
+            vacationEditModal.addEventListener('click', function (event) {
+                if (event.target === vacationEditModal && !isVacationEditSubmitting) {
+                    closeVacationEditModal();
+                }
+            });
+
+            closeVacCancelModalBtn.addEventListener('click', closeVacationCancelModal);
+            vacationCancelModal.addEventListener('click', function (event) {
+                if (event.target === vacationCancelModal && !isVacationCancelSubmitting) {
+                    closeVacationCancelModal();
+                }
+            });
+
+            // Modulo 3 - Paso 1: Analizar archivo de vacaciones (.csv o .xlsx) -> POST /api/vacaciones/preview
+            vacationPreviewForm.addEventListener('submit', async function (event) {
+                event.preventDefault();
+
+                const file = vacationFileInput.files && vacationFileInput.files[0];
+                if (!file || !isSessionAuthorized || isVacationPreviewSubmitting) {
+                    return;
+                }
+
+                setVacationPreviewSubmittingState(true);
+
+                try {
+                    const requestPayload = await buildBulkPreviewPayload(file);
+                    const response = await fetch('/api/vacaciones/preview', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify(requestPayload)
+                    });
+
+                    let payload = null;
+                    const contentType = response.headers.get('content-type') || '';
+                    if (contentType.indexOf('application/json') !== -1) {
+                        payload = await response.json();
+                    }
+
+                    if (response.ok && payload && payload.success) {
+                        openVacationVerifyModal(payload);
+                    } else {
+                        showModal({
+                            success: false,
+                            title: (payload && payload.title) ? payload.title : 'Error al analizar vacaciones',
+                            username: file.name,
+                            message: (payload && payload.message) ? payload.message : ('No fue posible analizar el archivo (HTTP ' + response.status + ').')
+                        });
+                    }
+                } catch (_err) {
+                    showModal({
+                        success: false,
+                        title: 'Error de conexión',
+                        username: file.name,
+                        message: 'No se pudo enviar el archivo al servicio local de PowerShell.'
+                    });
+                } finally {
+                    setVacationPreviewSubmittingState(false);
+                }
+            });
+
+            // Modulo 3 - Paso 2: Confirmar y Programar -> POST /api/vacaciones/schedule (guarda + barrido inmediato)
+            confirmVacationScheduleBtn.addEventListener('click', async function () {
+                if (!isSessionAuthorized || isVacationScheduleSubmitting) {
+                    return;
+                }
+
+                const selectedEntries = [];
+                getVacationVerifyRows().forEach(function (tr) {
+                    const cb = tr.querySelector('input.vac-row-checkbox');
+                    if (!cb || !cb.checked || !validateVacationVerifyRow(tr)) {
+                        return;
+                    }
+                    const sel = tr.querySelector('select.vac-account-select');
+                    const ini = tr.querySelector('input.vac-ini-input');
+                    const fin = tr.querySelector('input.vac-fin-input');
+                    const selectedOpt = sel && sel.options[sel.selectedIndex];
+                    if (sel && sel.value) {
+                        selectedEntries.push({
+                            samAccountName: sel.value,
+                            nombreCompleto: (selectedOpt && selectedOpt.dataset.fullname) ? selectedOpt.dataset.fullname : sel.value,
+                            fechaInicio: ini.value,
+                            fechaFin: fin.value
+                        });
+                    }
+                });
+
+                if (selectedEntries.length === 0) {
+                    return;
+                }
+
+                setVacationScheduleSubmittingState(true);
+
+                try {
+                    const response = await fetch('/api/vacaciones/schedule', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ entries: selectedEntries })
+                    });
+
+                    const payload = await response.json();
+                    closeVacationVerifyModal();
+
+                    if (response.ok && payload && payload.success) {
+                        vacationEntriesCache = Array.isArray(payload.entries) ? payload.entries : (payload.entries ? [payload.entries] : []);
+                        renderVacationRetireAlerts(vacationEntriesCache);
+                        renderVacationScheduleTable();
+                        renderVacationLog(payload.logLines);
+                        vacationFileInput.value = '';
+                        updateVacationAnalyzeBtnState();
+
+                        showModal({
+                            success: true,
+                            title: payload.title || 'Vacaciones programadas',
+                            username: selectedEntries.length + ' registro(s) confirmado(s)',
+                            message: payload.message || 'Las vacaciones fueron guardadas y sincronizadas.'
+                        });
+                    } else {
+                        showModal({
+                            success: false,
+                            title: (payload && payload.title) ? payload.title : 'Error al programar vacaciones',
+                            username: '',
+                            message: (payload && payload.message) ? payload.message : 'No fue posible guardar la programación.'
+                        });
+                    }
+                } catch (_err) {
+                    closeVacationVerifyModal();
+                    showModal({
+                        success: false,
+                        title: 'Error de conexión',
+                        username: '',
+                        message: 'No se pudo establecer comunicación con el servicio local de PowerShell.'
+                    });
+                } finally {
+                    setVacationScheduleSubmittingState(false);
+                }
+            });
+
+            // Modulo 3 - Barrido Manual Independiente ("Sincronizar ahora") -> POST /api/vacaciones/sync
+            syncVacationsBtn.addEventListener('click', async function () {
+                if (!isSessionAuthorized || isVacationSyncSubmitting) {
+                    return;
+                }
+
+                isVacationSyncSubmitting = true;
+                syncVacationsBtn.disabled = true;
+                syncVacationsBtnText.textContent = 'Sincronizando...';
+
+                try {
+                    const response = await fetch('/api/vacaciones/sync', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({})
+                    });
+
+                    const payload = await response.json();
+                    if (payload && payload.entries) {
+                        vacationEntriesCache = Array.isArray(payload.entries) ? payload.entries : [payload.entries];
+                        renderVacationRetireAlerts(vacationEntriesCache);
+                        renderVacationScheduleTable();
+                    }
+                    if (payload && payload.logLines) {
+                        renderVacationLog(payload.logLines);
+                    }
+
+                    const hasAlerts = payload && payload.blockedByRetirementCount > 0;
+                    showModal({
+                        success: Boolean(response.ok && payload && payload.success && !hasAlerts),
+                        title: (payload && payload.title) ? payload.title : 'Sincronización de vacaciones',
+                        username: 'Barrido Manual',
+                        message: (payload && payload.message) ? payload.message : 'Barrido completado.'
+                    });
+                } catch (_err) {
+                    showModal({
+                        success: false,
+                        title: 'Error de conexión',
+                        username: 'Barrido Manual',
+                        message: 'No se pudo ejecutar la sincronización manual en el servidor local.'
+                    });
+                } finally {
+                    isVacationSyncSubmitting = false;
+                    syncVacationsBtn.disabled = !isSessionAuthorized;
+                    syncVacationsBtnText.textContent = 'Sincronizar ahora';
+                }
+            });
+
+            // Modulo 3 - Guardar edicion de fechas -> POST /api/vacaciones/update
+            vacationEditForm.addEventListener('submit', async function (event) {
+                event.preventDefault();
+                if (!activeEditVacationId || isVacationEditSubmitting) {
+                    return;
+                }
+
+                isVacationEditSubmitting = true;
+                saveVacEditBtn.disabled = true;
+                saveVacEditBtn.textContent = 'Guardando...';
+
+                try {
+                    const response = await fetch('/api/vacaciones/update', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            id: activeEditVacationId,
+                            fechaInicio: editVacInicioInput.value,
+                            fechaFin: editVacFinInput.value
+                        })
+                    });
+
+                    const payload = await response.json();
+                    closeVacationEditModal();
+
+                    if (payload && payload.entries) {
+                        vacationEntriesCache = Array.isArray(payload.entries) ? payload.entries : [payload.entries];
+                        renderVacationRetireAlerts(vacationEntriesCache);
+                        renderVacationScheduleTable();
+                    }
+                    if (payload && payload.logLines) {
+                        renderVacationLog(payload.logLines);
+                    }
+
+                    showModal({
+                        success: Boolean(response.ok && payload && payload.success && payload.code !== 'BLOCKED_BY_RETIREMENT'),
+                        title: (payload && payload.title) ? payload.title : 'Actualización de fechas',
+                        username: (payload && payload.entry) ? payload.entry.samAccountName : '',
+                        message: (payload && payload.message) ? payload.message : 'Operación completada.'
+                    });
+                } catch (_err) {
+                    closeVacationEditModal();
+                    showModal({
+                        success: false,
+                        title: 'Error de conexión',
+                        username: '',
+                        message: 'No se pudo actualizar la programación en el servidor local.'
+                    });
+                } finally {
+                    isVacationEditSubmitting = false;
+                    saveVacEditBtn.textContent = 'Guardar cambios';
+                    updateEditVacationDateValidation();
+                }
+            });
+
+            // Modulo 3 - Confirmar cancelacion -> POST /api/vacaciones/cancel
+            confirmVacCancelBtn.addEventListener('click', async function () {
+                if (!activeCancelVacationId || isVacationCancelSubmitting) {
+                    return;
+                }
+
+                isVacationCancelSubmitting = true;
+                confirmVacCancelBtn.disabled = true;
+                confirmVacCancelBtn.textContent = 'Procesando...';
+
+                try {
+                    const response = await fetch('/api/vacaciones/cancel', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ id: activeCancelVacationId })
+                    });
+
+                    const payload = await response.json();
+                    closeVacationCancelModal();
+
+                    if (payload && payload.entries) {
+                        vacationEntriesCache = Array.isArray(payload.entries) ? payload.entries : [payload.entries];
+                        renderVacationRetireAlerts(vacationEntriesCache);
+                        renderVacationScheduleTable();
+                    }
+                    if (payload && payload.logLines) {
+                        renderVacationLog(payload.logLines);
+                    }
+
+                    showModal({
+                        success: Boolean(response.ok && payload && payload.success && payload.code !== 'BLOCKED_BY_RETIREMENT'),
+                        title: (payload && payload.title) ? payload.title : 'Cancelación de vacaciones',
+                        username: (payload && payload.entry) ? payload.entry.samAccountName : '',
+                        message: (payload && payload.message) ? payload.message : 'Operación completada.'
+                    });
+                } catch (_err) {
+                    closeVacationCancelModal();
+                    showModal({
+                        success: false,
+                        title: 'Error de conexión',
+                        username: '',
+                        message: 'No se pudo cancelar la programación en el servidor local.'
+                    });
+                } finally {
+                    isVacationCancelSubmitting = false;
+                    confirmVacCancelBtn.disabled = false;
+                    confirmVacCancelBtn.textContent = 'Confirmar cancelación';
+                }
+            });
+
             updateBulkProcessInfo();
             updateButtonState();
             updateAnalyzeButtonState();
+            updateVacationAnalyzeBtnState();
             updatePasswordModalButtonState();
             checkSession();
         })();
