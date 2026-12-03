@@ -4,6 +4,7 @@ $ErrorActionPreference = 'Stop'
 
 # Grupos de Active Directory autorizados por defecto para usar la aplicacion
 $script:AuthorizedADGroups = @(
+    'Creacion Cuentas y Equipos',
     'Admins. del dominio',
     'Domain Admins'
 )
@@ -158,7 +159,8 @@ function Test-ValidUsernameFormat {
         return $false
     }
 
-    return ($trimmed -match '^[a-zA-Z0-9._-]+$')
+    # Acepta letras Unicode (incluyendo ñ, Ñ y vocales con tilde), numeros, puntos, guiones y guion bajo sin espacios
+    return ($trimmed -match '^[\p{L}\p{N}._-]+$')
 }
 
 function Get-TargetADUser {
@@ -2063,6 +2065,14 @@ function Search-ADActiveUsersCascade {
         if ($matchesAD.Count -eq 0 -and $isCompound) {
             $filterNivel2 = "Enabled -eq '$true' -and GivenName -like '*$safePrimerNombre*' -and Surname -like '*$safePrimerApellido*'"
             $matchesAD = @(Get-ADUser -Filter $filterNivel2 -Properties SamAccountName, Name, DisplayName, GivenName, Surname, Enabled, Description, DistinguishedName -ErrorAction Stop | Where-Object { [bool]$_.Enabled })
+            if ($matchesAD.Count -eq 0 -and $hasOriginalVariant) {
+                $origNomTokens = @($NombreOriginal.Trim() -split '\s+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                $origApeTokens = @($ApellidoOriginal.Trim() -split '\s+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                $safeOrigPrimerNom = ((if ($origNomTokens.Count -gt 0) { $origNomTokens[0] } else { $NombreOriginal }) -replace "'", "''")
+                $safeOrigPrimerApe = ((if ($origApeTokens.Count -gt 0) { $origApeTokens[0] } else { $ApellidoOriginal }) -replace "'", "''")
+                $filterNivel2Orig = "Enabled -eq '$true' -and GivenName -like '*$safeOrigPrimerNom*' -and Surname -like '*$safeOrigPrimerApe*'"
+                $matchesAD = @(Get-ADUser -Filter $filterNivel2Orig -Properties SamAccountName, Name, DisplayName, GivenName, Surname, Enabled, Description, DistinguishedName -ErrorAction Stop | Where-Object { [bool]$_.Enabled })
+            }
             if ($matchesAD.Count -gt 0) {
                 $matchLevel = 'Nivel2'
             }
@@ -3148,7 +3158,8 @@ function Invoke-VacationListApiController {
         [Parameter(Mandatory = $true)]
         [PSCustomObject]$SessionInfo,
         [string]$StorePath = '',
-        [string]$LogPath = ''
+        [string]$LogPath = '',
+        [bool]$AutoSyncDueEntries = $true
     )
 
     if (-not $SessionInfo.authorized) {
@@ -3168,6 +3179,33 @@ function Invoke-VacationListApiController {
 
     try {
         $entries = @(Get-VacationScheduleStore -StorePath $StorePath)
+
+        # Auto-barrido preventivo si existen registros pendientes o por reactivar cuya fecha ya llego hoy
+        if ($AutoSyncDueEntries -and $entries.Count -gt 0) {
+            $hoyStr = (Get-Date).Date.ToString('yyyy-MM-dd', [System.Globalization.CultureInfo]::InvariantCulture)
+            $hasDueAction = $false
+            foreach ($item in $entries) {
+                $st = ([string]$item.estado).Trim()
+                $fIni = ([string]$item.fechaInicio).Trim()
+                $fReac = if (-not [string]::IsNullOrWhiteSpace($item.fechaReactivacion)) {
+                    ([string]$item.fechaReactivacion).Trim()
+                } else {
+                    Get-VacationReactivationDate -FechaFinIso ([string]$item.fechaFin).Trim()
+                }
+                if (($st -eq 'Pendiente' -and $hoyStr -ge $fIni) -or ($st -eq 'EnVacaciones' -and $hoyStr -ge $fReac)) {
+                    $hasDueAction = $true
+                    break
+                }
+            }
+
+            if ($hasDueAction) {
+                try {
+                    $syncAuto = Invoke-VacationScheduleSync -StorePath $StorePath -LogPath $LogPath -Origin 'AutoVerificacion'
+                    $entries = @($syncAuto.entries)
+                } catch {}
+            }
+        }
+
         $logLines = @(Get-VacationLogTail -MaxLines 80 -LogPath $LogPath)
         $blockedEntries = @($entries | Where-Object { $_.estado -eq 'BloqueadoPorRetiro' })
         $alerts = @($blockedEntries | ForEach-Object {

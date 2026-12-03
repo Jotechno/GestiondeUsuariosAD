@@ -1,7 +1,7 @@
 param(
     [int]$Port = 8080,
     [int]$MaxRequests = 0,
-    [string[]]$AllowedGroups = @('Admins. del dominio', 'Domain Admins'),
+    [string[]]$AllowedGroups = @('Creacion Cuentas y Equipos', 'Admins. del dominio', 'Domain Admins'),
     [string]$VacationsStorePath = '',
     [string]$VacationsLogPath = ''
 )
@@ -67,6 +67,27 @@ try {
 
     Write-Host "Servidor HTTP iniciado en $prefix"
     Write-Host "Analista en sesion: $($sessionInfo.domainUser) | Autorizado: $($sessionInfo.authorized)"
+
+    # En ejecucion normal ($MaxRequests -eq 0), auto-actualizar la tarea programada con la ruta actual y ejecutar barrido inicial
+    if ($MaxRequests -eq 0 -and $sessionInfo.authorized) {
+        $installerScript = Join-Path $scriptDir 'Instalar-TareaVacaciones.ps1'
+        if (Test-Path -Path $installerScript -PathType Leaf) {
+            try {
+                & $installerScript | Out-Null
+                Write-Host "Tarea programada 'GestionUsuarios_VacacionesDiarias' sincronizada con la ruta actual ($scriptDir)."
+            } catch {
+                Write-Host "[ADVERTENCIA] No se pudo actualizar la tarea programada: $($_.Exception.Message)"
+            }
+        }
+
+        try {
+            $initSync = Invoke-VacationScheduleSync -StorePath $VacationsStorePath -LogPath $VacationsLogPath -Origin 'InicioServidor'
+            Write-Host "Barrido inicial de vacaciones: $($initSync.message)"
+        } catch {
+            Write-Host "[ADVERTENCIA] No se pudo completar el barrido inicial de vacaciones: $($_.Exception.Message)"
+        }
+    }
+
     Write-Host "Presione Ctrl+C para detener el servidor."
 
     $requestCount = 0

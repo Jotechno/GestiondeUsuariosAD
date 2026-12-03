@@ -200,38 +200,23 @@
                 </div>
 
                 <!-- ========================================================= -->
-                <!-- VISTA 2: Inhabilitacion Masiva por CSV / XLSX             -->
+                <!-- VISTA 2: Inhabilitacion Masiva - Paz y Salvo (CSV / XLSX) -->
                 <!-- ========================================================= -->
                 <div id="viewBulk" role="tabpanel" aria-labelledby="tabBulkBtn" class="hidden">
                     <h1 class="text-xl sm:text-[22px] font-bold text-brand-navy tracking-tight">
-                        Inhabilitación Masiva (CSV / XLSX)
+                        Inhabilitación Masiva - Paz y Salvo
                     </h1>
 
                     <p class="mt-2.5 text-xs sm:text-sm text-brand-muted leading-relaxed max-w-[430px] mx-auto">
-                        Seleccione el tipo de proceso y cargue un archivo <span class="font-semibold text-brand-navy">.csv</span> o <span class="font-semibold text-brand-navy">.xlsx</span> con las columnas <span class="font-semibold text-brand-navy">NOMBRE</span> y <span class="font-semibold text-brand-navy">APELLIDO</span> para localizar cuentas activas.
+                        Cargue un archivo <span class="font-semibold text-brand-navy">.csv</span> o <span class="font-semibold text-brand-navy">.xlsx</span> con las columnas <span class="font-semibold text-brand-navy">NOMBRE</span> y <span class="font-semibold text-brand-navy">APELLIDO</span> para localizar cuentas activas a retirar por Paz y Salvo.
                     </p>
 
                     <form id="bulkPreviewForm" class="mt-5 space-y-4 text-left" novalidate>
-                        <!-- Selector de Proceso -->
-                        <div>
-                            <label for="bulkProcessSelect" class="block text-xs sm:text-sm font-semibold text-brand-navy mb-1.5">
-                                Tipo de proceso:
-                            </label>
-                            <div class="relative">
-                                <select
-                                    id="bulkProcessSelect"
-                                    name="processType"
-                                    class="w-full h-11 px-4 rounded-xl border border-gray-300 bg-white text-sm text-brand-navy font-medium focus:outline-none focus:border-brand-green focus:ring-2 focus:ring-brand-lime/25 cursor-pointer"
-                                >
-                                    <option value="Vacaciones">Vacaciones</option>
-                                    <option value="Paz y Salvo">Paz y Salvo</option>
-                                </select>
-                            </div>
-                            <!-- Nota dinamica del proceso seleccionado -->
-                            <p id="bulkProcessInfo" class="mt-2 px-3 py-2 rounded-lg bg-gray-50 border border-gray-200 text-xs text-brand-muted leading-relaxed">
-                                Proceso Vacaciones: Solo se inhabilitarán las cuentas seleccionadas. No se modificará la descripción ni se cambiarán de Unidad Organizativa (OU).
-                            </p>
-                        </div>
+                        <!-- Proceso fijo: Paz y Salvo -->
+                        <input type="hidden" id="bulkProcessSelect" name="processType" value="Paz y Salvo" />
+                        <p id="bulkProcessInfo" class="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-brand-muted leading-relaxed">
+                            <span class="font-semibold text-brand-navy">Proceso Paz y Salvo:</span> Se inhabilitarán las cuentas seleccionadas, se antepondrá el prefijo "(R) " en la descripción y se moverán a la OU AL_INACTIVOS.
+                        </p>
 
                         <!-- Selector de Archivo CSV o XLSX -->
                         <div>
@@ -1114,8 +1099,8 @@
             let activeEditVacationId = '';
             let activeCancelVacationId = '';
 
-            // Patron de validacion: acepta cualquier cuenta de dominio sin espacios (ej. nombre.apellido o usuario)
-            const USERNAME_REGEX = /^[a-zA-Z0-9._-]+$/;
+            // Patron de validacion: acepta cualquier cuenta de dominio sin espacios (incluyendo ñ/Ñ/tildes, ej. ronald.castañeda o usuario)
+            const USERNAME_REGEX = /^[a-zA-Z0-9\u00C0-\u017F._-]+$/;
 
             function isValidUsername(value) {
                 return USERNAME_REGEX.test(value.trim());

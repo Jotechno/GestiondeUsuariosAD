@@ -45,12 +45,19 @@ function Assert-Condition {
 
 Write-Host "=== 1. Pruebas de Reglas de Negocio - Desbloqueo (ad-service.ps1) ==="
 
+# Validacion de grupo delegado de Mesa de Ayuda en $AuthorizedADGroups
+Assert-Condition -TestName "Control de Acceso: Incluye grupo delegado 'Creacion Cuentas y Equipos' en AuthorizedADGroups" `
+    -Condition ('Creacion Cuentas y Equipos' -in $script:AuthorizedADGroups)
+
 # Validacion de formato de usuario (con punto y de un solo nombre sin punto)
 Assert-Condition -TestName "Formato con punto 'henkia.pruebas' es aceptado" `
     -Condition (Test-ValidUsernameFormat -Username 'henkia.pruebas')
 
 Assert-Condition -TestName "Formato de un solo nombre sin punto 'henkiapruebas' es aceptado" `
     -Condition (Test-ValidUsernameFormat -Username 'henkiapruebas')
+
+Assert-Condition -TestName "Formato con letra ñ en SamAccountName ('ronald.castañeda') es aceptado" `
+    -Condition (Test-ValidUsernameFormat -Username "ronald.casta$([char]0x00F1)eda")
 
 Assert-Condition -TestName "Formato con espacios intermedios es rechazado" `
     -Condition (-not (Test-ValidUsernameFormat -Username 'henkia pruebas'))
@@ -756,7 +763,7 @@ try {
         -DisableAccountCommand { param($u) $script:apiDisabledNow = ($u -eq 'henkia.pruebas') } `
         -EnableAccountCommand { param($u) }
 
-    $apiListRes = Invoke-VacationListApiController -SessionInfo $mockAuthSession -StorePath $tmpStoreApi -LogPath $tmpLogApi
+    $apiListRes = Invoke-VacationListApiController -SessionInfo $mockAuthSession -StorePath $tmpStoreApi -LogPath $tmpLogApi -AutoSyncDueEntries $false
     $createdId = $apiListRes.body.entries[0].id
     $serializedListJson = $apiListRes.body | ConvertTo-Json -Depth 8 -Compress
 

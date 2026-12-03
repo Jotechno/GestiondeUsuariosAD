@@ -4,7 +4,7 @@
 
 Este proyecto es una Aplicación de Gestión de Usuarios exclusiva para la Mesa de Ayuda (Soporte IT). Características principales:
 
-* **Control de Acceso:** La aplicación debe ser accesible solo por personal autorizado. Al ser un entorno 100% nativo, el servidor se ejecutará bajo el contexto y las credenciales de red del analista de soporte logueado en la máquina del dominio, heredando sus permisos del Directorio Activo (ej. "Admins. del dominio").
+* **Control de Acceso:** La aplicación debe ser accesible solo por personal autorizado. Al ser un entorno 100% nativo, el servidor se ejecutará bajo el contexto y las credenciales de red del analista de soporte logueado en la máquina del dominio, heredando sus permisos del Directorio Activo (`Creacion Cuentas y Equipos`, `Admins. del dominio` o `Domain Admins`).
 * **Navegación por Módulos:** La interfaz permite alternar armónicamente mediante un selector superior (Segmented Control) entre tres módulos principales:
   1. **Desbloqueo / Contraseña (Gestión Individual)**
   2. **Inhabilitación Masiva (Paz y Salvo / Inmediata por CSV / XLSX)**
@@ -67,7 +67,7 @@ Este proyecto es una Aplicación de Gestión de Usuarios exclusiva para la Mesa 
 * **Backend (El Servidor Web):** Script nativo de Windows PowerShell (`scripts/server.ps1`). Utiliza `System.Net.HttpListener` para levantar un servidor web ligero en `http://localhost:8080`.
 * **Persistencia:** NO se usará base de datos relacional externa. El Directorio Activo es la fuente de verdad de las cuentas y `data/vacaciones.json` almacena únicamente la agenda local de vacaciones programadas (con bitácora en `logs/vacaciones.log`).
 * **Integración AD:** El servicio `scripts/ad-service.ps1` importa el módulo `ActiveDirectory` y ejecuta directamente los cmdlets nativos (`Get-ADUser`, `Unlock-ADAccount`, `Set-ADAccountPassword`, `Set-ADUser`, `Disable-ADAccount`, `Enable-ADAccount` y `Move-ADObject`).
-* **Autenticación y Seguridad:** El servidor valida la sesión local de Windows del analista contra el grupo autorizado en Active Directory (`Admins. del dominio` / `Domain Admins`).
+* **Autenticación y Seguridad:** El servidor valida la sesión local de Windows del analista contra los grupos autorizados en Active Directory (`Creacion Cuentas y Equipos` / `Admins. del dominio` / `Domain Admins`).
 
 ## Esquema de Color y Diseño Visual
 

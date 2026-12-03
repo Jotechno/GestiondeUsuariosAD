@@ -10,7 +10,7 @@ Aplicación web nativa en Windows PowerShell para la gestión de cuentas de Acti
 
 - Equipo con Windows unido al dominio.
 - Módulo `ActiveDirectory` (RSAT) instalado en el equipo.
-- Sesión iniciada con una cuenta perteneciente al grupo autorizado (`Admins. del dominio` / `Domain Admins`).
+- Sesión iniciada con una cuenta perteneciente a un grupo autorizado en Active Directory (`Creacion Cuentas y Equipos`, `Admins. del dominio` o `Domain Admins`).
 
 ## Ejecución
 
